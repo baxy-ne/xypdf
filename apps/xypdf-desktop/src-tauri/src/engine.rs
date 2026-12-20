@@ -62,10 +62,21 @@ pub fn tools() -> Vec<Value> {
 
 /// Page `page` (1-based) of document `doc` at `scale` pixels per point, as raw bytes: width and
 /// height as little-endian `u32`, then straight (not premultiplied) RGBA rows, ready for a
-/// canvas `ImageData`.
+/// canvas `ImageData`. `tile` [x, y, width, height] (device pixels at `scale`) renders only that
+/// region, for deep zoom; `preview` is the faster low-detail render for thumbnails.
 #[tauri::command]
-pub async fn render_page(engine: State<'_, Engine>, doc: u64, page: usize, scale: f32) -> Result<Response, String> {
-    let (width, height, pixels) = with_engine(&engine, move |session| session.render_pixels(doc, page, scale).map_err(|e| e.to_string())).await?;
+pub async fn render_page(
+    engine: State<'_, Engine>,
+    doc: u64,
+    page: usize,
+    scale: f32,
+    tile: Option<[u32; 4]>,
+    preview: Option<bool>,
+) -> Result<Response, String> {
+    let tile = tile.map(|[x, y, w, h]| (x, y, w, h));
+    let preview = preview.unwrap_or(false);
+    let (width, height, pixels) =
+        with_engine(&engine, move |session| session.render_region(doc, page, scale, tile, preview).map_err(|e| e.to_string())).await?;
     let mut out = Vec::with_capacity(pixels.len().saturating_add(8));
     out.extend_from_slice(&width.to_le_bytes());
     out.extend_from_slice(&height.to_le_bytes());

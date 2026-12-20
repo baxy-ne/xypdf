@@ -129,6 +129,21 @@ impl Automation {
     /// work on every scroll. It uses the same renderer, and the same per-document cache, as
     /// `page_render`.
     pub fn render_pixels(&mut self, doc: u64, page: usize, scale: f32) -> Result<(u32, u32, xypdf_render::Pixels)> {
+        self.render_region(doc, page, scale, None, false)
+    }
+
+    /// [`Automation::render_pixels`] for a region of the page, `tile` = (x, y, width, height) in
+    /// device pixels at `scale` (so a deep zoom renders only what is in view), and with `preview`
+    /// the renderer's low-detail mode for thumbnails, which skips images covering only a few
+    /// pixels. The result is the tile's size and pixels.
+    pub fn render_region(
+        &mut self,
+        doc: u64,
+        page: usize,
+        scale: f32,
+        tile: Option<(u32, u32, u32, u32)>,
+        preview: bool,
+    ) -> Result<(u32, u32, xypdf_render::Pixels)> {
         if !(scale.is_finite() && scale > 0.0 && scale <= (MAX_DPI / 72.0) as f32) {
             return Err(ToolError::InvalidArgs(format!("scale must be between 0 and {}", MAX_DPI / 72.0)));
         }
@@ -137,7 +152,13 @@ impl Automation {
         if page < 1 || page > n {
             return Err(ToolError::InvalidArgs(format!("page {page} is out of range: the document has {n} pages")));
         }
-        let out = self.renderer(id)?.render(RenderRequest { page: page - 1, kind: RequestKind::Pixels, tile: None, scale, tag: 0, preview: false });
+        if let Some((_, _, w, h)) = tile
+            && (w == 0 || h == 0 || u64::from(w) * u64::from(h) > 64 * 1024 * 1024)
+        {
+            return Err(ToolError::InvalidArgs(format!("a tile of {w} × {h} pixels is empty or too large")));
+        }
+        let tile = tile.map(|(x, y, w, h)| xypdf_render::Tile { x, y, w, h });
+        let out = self.renderer(id)?.render(RenderRequest { page: page - 1, kind: RequestKind::Pixels, tile, scale, tag: 0, preview });
         if let Some(e) = out.error {
             return Err(failed(format!("page {page} could not be rendered: {e}")));
         }
