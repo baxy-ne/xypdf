@@ -5,6 +5,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Combine, FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { CombineDialog } from "./components/CombineDialog";
+import { ContextMenuHost } from "./components/ContextMenu";
 import { Home } from "./components/Home";
 import { DialogHost } from "./components/Modal";
 import { Organizer } from "./components/Organizer";
@@ -55,6 +56,49 @@ export function App() {
 
   useEffect(() => {
     if (useUpdates.getState().autoCheck) void checkForUpdate(false);
+  }, []);
+
+  // The webview's own context menu ("Save image as", "Inspect") is off; text fields keep theirs.
+  useEffect(() => {
+    const onMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, [contenteditable='true']")) return;
+      e.preventDefault();
+    };
+    window.addEventListener("contextmenu", onMenu);
+    return () => window.removeEventListener("contextmenu", onMenu);
+  }, []);
+
+  // Back and forward: mouse buttons 4 and 5, Alt+Left and Alt+Right. An open dialog closes first.
+  useEffect(() => {
+    const navigate = (direction: "back" | "forward") => {
+      if (document.querySelector('[role="dialog"]')) {
+        if (direction === "back") window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return;
+      }
+      const { goBack, goForward } = useDocs.getState();
+      if (direction === "back") goBack();
+      else goForward();
+    };
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      // The webview would otherwise take the buttons for its own (empty) page history.
+      e.preventDefault();
+      if (e.type === "mouseup") navigate(e.button === 3 ? "back" : "forward");
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      e.preventDefault();
+      navigate(e.key === "ArrowLeft" ? "back" : "forward");
+    };
+    window.addEventListener("mousedown", onMouse);
+    window.addEventListener("mouseup", onMouse);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onMouse);
+      window.removeEventListener("mouseup", onMouse);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   // Closing the window with unsaved changes asks first.
@@ -184,6 +228,7 @@ export function App() {
       {settings && <Settings onClose={() => setSettings(false)} />}
       {combining && <CombineDialog initial={combining} onClose={() => setCombining(null)} />}
       <DialogHost />
+      <ContextMenuHost />
     </div>
   );
 }

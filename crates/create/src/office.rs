@@ -48,17 +48,34 @@ pub fn office_to_pdf(name: &str, _bytes: &[u8]) -> Result<Vec<u8>, CreateError> 
     Err(CreateError::Office(format!("{name}: Office documents open only in the desktop app, which converts them with LibreOffice")))
 }
 
-/// Convert the Office document `bytes` named `name` to PDF bytes with LibreOffice.
+/// Convert the Office document `bytes` named `name` to PDF bytes: on Windows with Microsoft
+/// Office when the application for it is installed (its own "Save as PDF"), otherwise, or when
+/// that fails, with LibreOffice.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn office_to_pdf(name: &str, bytes: &[u8]) -> Result<Vec<u8>, CreateError> {
+    #[cfg(windows)]
+    let microsoft_error = match ms::convert(name, bytes, TIMEOUT) {
+        Ok(Some(pdf)) => return Ok(pdf),
+        Ok(None) => None,
+        Err(e) => Some(e),
+    };
+    #[cfg(not(windows))]
+    let microsoft_error: Option<CreateError> = None;
     native::check_override(name, std::env::var_os("XYPDF_SOFFICE").as_deref())?;
-    let program = native::libreoffice().ok_or_else(|| {
-        CreateError::Office(format!(
-            "{name}: opening Word, Excel and PowerPoint files needs LibreOffice, which isn't installed (get it free from libreoffice.org)"
-        ))
-    })?;
+    let Some(program) = native::libreoffice() else {
+        // Microsoft Office was there but failed: its reason is the useful one.
+        return Err(microsoft_error.unwrap_or_else(|| {
+            CreateError::Office(format!(
+                "{name}: opening Word, Excel and PowerPoint files needs Microsoft Office or LibreOffice, which isn't installed (get LibreOffice free from libreoffice.org)"
+            ))
+        }));
+    };
     native::convert_with(&program, name, bytes, TIMEOUT)
 }
+
+#[cfg(windows)]
+#[path = "office_ms.rs"]
+mod ms;
 
 /// Where LibreOffice is installed, if it is: `XYPDF_SOFFICE`, then the `PATH`, then the
 /// usual install folders. A `XYPDF_SOFFICE` or `PATH` entry that isn't a full path is skipped

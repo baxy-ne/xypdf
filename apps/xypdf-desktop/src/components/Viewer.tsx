@@ -1,6 +1,8 @@
-import { ChevronLeft, ChevronRight, LayoutGrid, MoveHorizontal, PanelLeft, Redo2, RotateCw, Save, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid, MoveHorizontal, PanelLeft, RotateCcw, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
+import { openContextMenu } from "./ContextMenu";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nextZoom, type OpenDoc, useDocs, ZOOM_MAX, ZOOM_MIN } from "@/lib/store";
+import { DocActions } from "./DocActions";
 import { PageView } from "./PageView";
 import { Button, cn, IconButton } from "./ui";
 
@@ -11,7 +13,6 @@ const THUMB_WIDTH = 132;
 export function Viewer({ doc }: { doc: OpenDoc }) {
   const update = useDocs((s) => s.update);
   const edit = useDocs((s) => s.edit);
-  const save = useDocs((s) => s.save);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [thumbScroller, setThumbScroller] = useState<HTMLDivElement | null>(null);
   const [sidebar, setSidebar] = useState(true);
@@ -102,20 +103,11 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-surface px-2">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
         <IconButton label={sidebar ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"} onClick={() => setSidebar((v) => !v)}>
           <PanelLeft size={18} />
         </IconButton>
-        <IconButton label="Speichern (Strg S)" disabled={!doc.dirty && doc.path !== null} onClick={() => void save(doc.id)}>
-          <Save size={18} />
-        </IconButton>
-        <IconButton label="Rückgängig (Strg Z)" disabled={!doc.canUndo} onClick={() => void edit(doc.id, "edit_undo")}>
-          <Undo2 size={18} />
-        </IconButton>
-        <IconButton label="Wiederholen (Strg Y)" disabled={!doc.canRedo} onClick={() => void edit(doc.id, "edit_redo")}>
-          <Redo2 size={18} />
-        </IconButton>
-        <div className="mx-2 h-5 w-px bg-line" />
+        <DocActions doc={doc} />
         <IconButton label="Vorherige Seite" disabled={doc.page <= 1} onClick={() => goTo(doc.page - 1)}>
           <ChevronLeft size={18} />
         </IconButton>
@@ -194,7 +186,23 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           </div>
         )}
 
-        <div ref={setScroller} className="min-w-0 flex-1 overflow-auto bg-canvas">
+        <div
+          ref={setScroller}
+          className="min-w-0 flex-1 overflow-auto bg-canvas"
+          onContextMenu={(e) => {
+            const page = Number((e.target as HTMLElement).closest<HTMLElement>("[data-page]")?.dataset.page ?? doc.page);
+            openContextMenu(e, [
+              { label: `Seite ${page} nach rechts drehen`, icon: RotateCw, onSelect: () => void edit(doc.id, "page_rotate", { pages: [page], degrees: 90 }) },
+              { label: `Seite ${page} nach links drehen`, icon: RotateCcw, onSelect: () => void edit(doc.id, "page_rotate", { pages: [page], degrees: -90 }) },
+              "separator",
+              { label: "Seiten organisieren", icon: LayoutGrid, onSelect: () => update(doc.id, { mode: "organize", selection: [page] }) },
+              "separator",
+              { label: "Vergrößern", icon: ZoomIn, onSelect: () => zoomBy(1) },
+              { label: "Verkleinern", icon: ZoomOut, onSelect: () => zoomBy(-1) },
+              { label: "An Breite anpassen", icon: MoveHorizontal, onSelect: () => update(doc.id, { fitWidth: true }) },
+            ]);
+          }}
+        >
           <div className="flex min-w-fit flex-col items-center" style={{ padding: PAD, gap: PAGE_GAP }}>
             {doc.pages.map((p) => (
               <PageView

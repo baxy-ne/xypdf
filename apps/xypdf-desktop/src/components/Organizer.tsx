@@ -1,13 +1,19 @@
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, FilePlus2, FileOutput, FileX2, RotateCcw, RotateCw, Scissors, SquarePlus, Trash2 } from "lucide-react";
+import { ArrowLeft, FilePlus2, FileOutput, FileX2, RotateCcw, RotateCw, Scissors, SquarePlus, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tool } from "@/lib/engine";
 import { type OpenDoc, pageRanges, useDocs } from "@/lib/store";
+import { openContextMenu } from "./ContextMenu";
+import { DocActions } from "./DocActions";
 import { PageView } from "./PageView";
 import { SplitDialog } from "./SplitDialog";
 import { Button, cn, IconButton } from "./ui";
 
 const SIZE_KEY = "xypdf.organizeSize";
+const SIZE_DEFAULT = 160;
+const SIZE_MIN = 60;
+const SIZE_MAX = 640;
+const clampSize = (v: number) => Math.round(Math.min(SIZE_MAX, Math.max(SIZE_MIN, v)));
 const PDF_FILTER = [{ name: "PDF-Dokument", extensions: ["pdf"] }];
 
 type Drag = { pages: number[]; x: number; y: number; started: boolean; target: number | null };
@@ -16,7 +22,17 @@ type Drag = { pages: number[]; x: number; y: number; started: boolean; target: n
 export function Organizer({ doc }: { doc: OpenDoc }) {
   const { update, edit, task, open } = useDocs();
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  const [size, setSize] = useState(() => Number(localStorage.getItem(SIZE_KEY)) || 160);
+  const [size, setSizeState] = useState(() => clampSize(Number(localStorage.getItem(SIZE_KEY)) || SIZE_DEFAULT));
+  const setSize = useCallback((next: number) => {
+    const v = clampSize(next);
+    setSizeState(v);
+    localStorage.setItem(SIZE_KEY, String(v));
+  }, []);
+  const zoomBy = useCallback((factor: number) => setSizeState((v) => {
+    const next = clampSize(v * factor);
+    localStorage.setItem(SIZE_KEY, String(next));
+    return next;
+  }), []);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [splitting, setSplitting] = useState(false);
@@ -54,25 +70,25 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
     select([]);
   };
 
-  const extract = async () => {
-    if (!selection.length) return;
+  const extract = async (pages = selection) => {
+    if (!pages.length) return;
     const base = doc.name.replace(/\.pdf$/i, "");
-    const path = await saveDialog({ defaultPath: `${base} (Seiten ${pageRanges(selection).replace(/[–,\s]+/g, "-")}).pdf`, filters: PDF_FILTER });
+    const path = await saveDialog({ defaultPath: `${base} (Seiten ${pageRanges(pages).replace(/[–,\s]+/g, "-")}).pdf`, filters: PDF_FILTER });
     if (!path) return;
     const out = path.toLowerCase().endsWith(".pdf") ? path : `${path}.pdf`;
-    const ok = await task(() => tool("page_extract", { doc: doc.id, pages: selection, out }));
+    const ok = await task(() => tool("page_extract", { doc: doc.id, pages, out }));
     if (ok) await open([out]);
   };
 
-  const insertFile = async () => {
+  const insertFile = async (at = insertAt) => {
     const picked = await openDialog({ multiple: false, filters: PDF_FILTER });
-    if (typeof picked === "string") await edit(doc.id, "page_insert_file", { path: picked, at: insertAt });
+    if (typeof picked === "string") await edit(doc.id, "page_insert_file", { path: picked, at });
   };
 
-  const insertBlank = async () => {
-    const like = doc.pages[Math.min(insertAt, n) - 1];
-    await edit(doc.id, "page_insert_blank", { at: insertAt, ...(like ? { width: like.width, height: like.height } : {}) });
-    select([insertAt]);
+  const insertBlank = async (at = insertAt) => {
+    const like = doc.pages[Math.min(at, n) - 1];
+    await edit(doc.id, "page_insert_blank", { at, ...(like ? { width: like.width, height: like.height } : {}) });
+    select([at]);
   };
 
   /** Moves `pages` so they land before page `to` (n + 1: at the end) and selects them there. */
@@ -125,11 +141,26 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
     };
   }, [drag !== null, move, scroller]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keyboard: select all, delete, rotate.
+  // Ctrl + wheel resizes the previews.
+  useEffect(() => {
+    if (!scroller) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    };
+    scroller.addEventListener("wheel", onWheel, { passive: false });
+    return () => scroller.removeEventListener("wheel", onWheel);
+  }, [scroller, zoomBy]);
+
+  // Keyboard: zoom, select all, delete, rotate.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || splitting) return;
-      if (e.ctrlKey && e.key.toLowerCase() === "a") select(doc.pages.map((p) => p.page));
+      if (e.ctrlKey && (e.key === "+" || e.key === "=")) zoomBy(1.25);
+      else if (e.ctrlKey && e.key === "-") zoomBy(0.8);
+      else if (e.ctrlKey && e.key === "0") setSize(SIZE_DEFAULT);
+      else if (e.ctrlKey && e.key.toLowerCase() === "a") select(doc.pages.map((p) => p.page));
       else if (e.key === "Delete") void remove();
       else if (e.key === "Escape") select([]);
       else if (e.ctrlKey && e.key === "ArrowRight") void rotate(90);
@@ -144,11 +175,12 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
   const none = selection.length === 0;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-surface px-2">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
         <Button variant="ghost" className="h-8" onClick={() => update(doc.id, { mode: "read", selection: [] })}>
           <ArrowLeft size={16} /> Zur Ansicht
         </Button>
         <div className="mx-1 h-5 w-px bg-line" />
+        <DocActions doc={doc} />
         <IconButton label="Nach links drehen (Strg ←)" disabled={none} onClick={() => void rotate(-90)}>
           <RotateCcw size={18} />
         </IconButton>
@@ -159,8 +191,14 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
           <Trash2 size={18} />
         </IconButton>
         <div className="mx-1 h-5 w-px bg-line" />
-        <Button variant="ghost" className="h-8" disabled={none} onClick={() => void extract()}>
-          <FileOutput size={16} /> Extrahieren
+        <Button
+          variant="ghost"
+          className="h-8"
+          disabled={none}
+          title="Kopiert die ausgewählten Seiten in eine neue PDF-Datei. Dieses Dokument bleibt unverändert."
+          onClick={() => void extract()}
+        >
+          <FileOutput size={16} /> Als neue PDF speichern
         </Button>
         <Button variant="ghost" className="h-8" onClick={() => void insertFile()}>
           <FilePlus2 size={16} /> Aus Datei einfügen
@@ -175,18 +213,30 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
         <span className="mr-3 text-sm text-muted tabular-nums">
           {none ? `${n} Seiten` : `${selection.length} von ${n} ausgewählt (${pageRanges(selection)})`}
         </span>
+        <IconButton label="Kleiner (Strg −)" disabled={size <= SIZE_MIN} onClick={() => zoomBy(0.8)}>
+          <ZoomOut size={18} />
+        </IconButton>
         <input
           type="range"
-          min={90}
-          max={360}
+          min={SIZE_MIN}
+          max={SIZE_MAX}
           value={size}
           aria-label="Vorschaugröße"
+          title="Vorschaugröße (Strg + Mausrad)"
           className="w-28 accent-brand"
-          onChange={(e) => {
-            setSize(Number(e.target.value));
-            localStorage.setItem(SIZE_KEY, e.target.value);
-          }}
+          onChange={(e) => setSize(Number(e.target.value))}
         />
+        <IconButton label="Größer (Strg +)" disabled={size >= SIZE_MAX} onClick={() => zoomBy(1.25)}>
+          <ZoomIn size={18} />
+        </IconButton>
+        <button
+          type="button"
+          title="Standardgröße (Strg 0)"
+          onClick={() => setSize(SIZE_DEFAULT)}
+          className="w-12 rounded text-center text-sm tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
+        >
+          {Math.round((size / SIZE_DEFAULT) * 100)} %
+        </button>
       </div>
 
       <div
@@ -207,6 +257,23 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
                 className={cn("group relative flex flex-col items-center gap-2 rounded-lg p-3", isSelected ? "bg-brand-soft" : "hover:bg-black/5 dark:hover:bg-white/5")}
                 onClick={(e) => onCellClick(p.page, e)}
                 onDoubleClick={() => update(doc.id, { mode: "read", scrollTo: p.page, selection: [] })}
+                onContextMenu={(e) => {
+                  const pages = isSelected ? selection : [p.page];
+                  if (!isSelected) select([p.page]);
+                  const what = pages.length === 1 ? `Seite ${pages[0]}` : `${pages.length} Seiten`;
+                  const last = Math.max(...pages);
+                  openContextMenu(e, [
+                    { label: `${what} nach rechts drehen`, icon: RotateCw, onSelect: () => void rotate(90, pages) },
+                    { label: `${what} nach links drehen`, icon: RotateCcw, onSelect: () => void rotate(-90, pages) },
+                    { label: `${what} als neue PDF speichern`, icon: FileOutput, onSelect: () => void extract(pages) },
+                    "separator",
+                    { label: "Leere Seite davor einfügen", icon: SquarePlus, onSelect: () => void insertBlank(Math.min(...pages)) },
+                    { label: "Leere Seite danach einfügen", icon: SquarePlus, onSelect: () => void insertBlank(last + 1) },
+                    { label: "Seiten aus Datei danach einfügen", icon: FilePlus2, onSelect: () => void insertFile(last + 1) },
+                    "separator",
+                    { label: `${what} löschen`, icon: Trash2, danger: true, onSelect: () => void remove(pages) },
+                  ]);
+                }}
                 onPointerDown={(e) => {
                   if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
                   const pages = isSelected ? selection : [p.page];

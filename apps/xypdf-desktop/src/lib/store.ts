@@ -45,7 +45,15 @@ type State = {
   task: <T>(job: () => Promise<T>) => Promise<T | null>;
   fail: (message: string) => void;
   dismissError: () => void;
+  /** Browser-style history: tab, mode and page jumps. Returns whether it went anywhere. */
+  goBack: () => boolean;
+  goForward: () => boolean;
 };
+
+/** A place to come back to: which tab (null: the start screen), its mode and page. */
+type Place = { docId: number | null; mode: Mode; page: number };
+
+const HISTORY_MAX = 100;
 
 const RECENT_KEY = "xypdf.recent";
 const RECENT_MAX = 12;
@@ -94,6 +102,41 @@ export function fileName(path: string) {
 }
 
 export const useDocs = create<State>()((set, get) => {
+  const back: Place[] = [];
+  const forward: Place[] = [];
+  let replaying = false;
+
+  const here = (): Place => {
+    const s = get();
+    const d = s.docs.find((x) => x.id === s.activeId);
+    return { docId: s.activeId, mode: d?.mode ?? "read", page: d?.page ?? 1 };
+  };
+  const same = (a: Place, b: Place) => a.docId === b.docId && a.mode === b.mode && a.page === b.page;
+  /** Records where we are, before navigating away. */
+  const leave = () => {
+    if (replaying) return;
+    const place = here();
+    const last = back.at(-1);
+    if (!last || !same(last, place)) back.push(place);
+    if (back.length > HISTORY_MAX) back.shift();
+    forward.length = 0;
+  };
+  const exists = (p: Place) => p.docId === null || get().docs.some((d) => d.id === p.docId);
+  const go = (from: Place[], to: Place[]) => {
+    let target = from.pop();
+    while (target && (!exists(target) || same(target, here()))) target = from.pop();
+    if (!target) return false;
+    to.push(here());
+    const place = target;
+    replaying = true;
+    set((s) => ({
+      activeId: place.docId,
+      docs: s.docs.map((d) => (d.id === place.docId ? { ...d, mode: place.mode, scrollTo: place.page !== d.page ? place.page : null } : d)),
+    }));
+    replaying = false;
+    return true;
+  };
+
   /** Reads a document back after a change: pages, flags, a new revision; keeps page and selection in range. */
   async function refresh(id: number) {
     const info = await tool<DocInfo>("doc_info", { doc: id });
@@ -136,12 +179,14 @@ export const useDocs = create<State>()((set, get) => {
       for (const path of paths) {
         const already = get().docs.find((d) => d.path && d.path.toLowerCase() === path.toLowerCase());
         if (already) {
+          if (already.id !== get().activeId) leave();
           set({ activeId: already.id });
           continue;
         }
         await task(async () => {
           try {
             const doc = fromInfo(await openDocument(path));
+            leave();
             set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, recent: remember(s.recent, path) }));
           } catch (e) {
             throw new Error(`„${fileName(path)}" konnte nicht geöffnet werden: ${errorText(e)}`);
@@ -177,10 +222,13 @@ export const useDocs = create<State>()((set, get) => {
     },
 
     activate(id) {
+      if (id !== get().activeId) leave();
       set({ activeId: id });
     },
 
     update(id, change) {
+      const doc = get().docs.find((d) => d.id === id);
+      if (doc && ((change.mode && change.mode !== doc.mode) || (change.scrollTo != null && change.scrollTo !== doc.page))) leave();
       set((s) => ({ docs: s.docs.map((d) => (d.id === id ? { ...d, ...change } : d)) }));
     },
 
@@ -221,6 +269,9 @@ export const useDocs = create<State>()((set, get) => {
     dismissError() {
       set({ error: null });
     },
+
+    goBack: () => go(back, forward),
+    goForward: () => go(forward, back),
   };
 });
 
