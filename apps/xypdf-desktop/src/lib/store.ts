@@ -3,7 +3,32 @@ import { create } from "zustand";
 import { ask } from "./dialogs";
 import { closeDocument, type DocInfo, type DocSummary, errorText, openDocument, type PageInfo, tool } from "./engine";
 
-export type Mode = "read" | "organize";
+export type Mode = "read" | "organize" | "fill" | "edit" | "comment";
+
+/** Tools of the Fill & Sign and Edit modes. */
+export type Tool =
+  | "select"
+  | "fill-text"
+  | "fill-check"
+  | "fill-cross"
+  | "fill-dot"
+  | "fill-line"
+  | "fill-date"
+  | "fill-signature"
+  | "fill-initials"
+  | "edit-text"
+  | "add-text"
+  | "comment-highlight"
+  | "comment-underline"
+  | "comment-strikeout"
+  | "comment-note"
+  | "comment-textbox"
+  | "comment-rect"
+  | "comment-oval"
+  | "comment-line"
+  | "comment-arrow"
+  | "comment-ink"
+  | "comment-stamp";
 
 export type OpenDoc = {
   id: number;
@@ -16,6 +41,7 @@ export type OpenDoc = {
   /** Bumped after every change to the document, so its pictures are drawn again. */
   revision: number;
   mode: Mode;
+  tool: Tool;
   /** Selected pages (1-based) in Organize. */
   selection: number[];
   /** 1 = 100 %. */
@@ -32,6 +58,8 @@ type State = {
   docs: OpenDoc[];
   activeId: number | null;
   error: string | null;
+  /** A short confirmation shown for a few seconds. */
+  notice: string | null;
   busy: number;
   recent: string[];
   open: (paths: string[]) => Promise<void>;
@@ -44,6 +72,7 @@ type State = {
   /** Runs `job` with the busy indicator; a failure shows in the error banner. */
   task: <T>(job: () => Promise<T>) => Promise<T | null>;
   fail: (message: string) => void;
+  inform: (message: string) => void;
   dismissError: () => void;
   /** Browser-style history: tab, mode and page jumps. Returns whether it went anywhere. */
   goBack: () => boolean;
@@ -80,6 +109,7 @@ function fromInfo(info: DocInfo): OpenDoc {
     pages: info.pages,
     revision: 0,
     mode: "read",
+    tool: "select",
     selection: [],
     zoom: 1,
     fitWidth: true,
@@ -172,6 +202,7 @@ export const useDocs = create<State>()((set, get) => {
     docs: [],
     activeId: null,
     error: null,
+    notice: null,
     busy: 0,
     recent: loadRecent(),
 
@@ -264,6 +295,13 @@ export const useDocs = create<State>()((set, get) => {
 
     fail(message) {
       set({ error: message });
+    },
+
+    inform(message) {
+      set({ notice: message });
+      window.setTimeout(() => {
+        if (get().notice === message) set({ notice: null });
+      }, 5000);
     },
 
     dismissError() {

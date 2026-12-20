@@ -2,6 +2,7 @@ import { resolveResource } from "@tauri-apps/api/path";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw, X } from "lucide-react";
 import { useEffect } from "react";
+import { setAuthor, useAuthor } from "@/lib/author";
 import { type Channel, checkForUpdate, setAutoCheck, setChannel, useUpdates } from "@/lib/updater";
 import { Button, IconButton, Logo } from "./ui";
 
@@ -37,6 +38,7 @@ function statusText(phase: string, version: string | null, error: string) {
 
 export function Settings({ onClose }: { onClose: () => void }) {
   const { channel, autoCheck, currentVersion, phase, version, error } = useUpdates();
+  const author = useAuthor((s) => s.author);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -60,7 +62,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 id="settings-title" className="text-base font-semibold">
-            Über &amp; Updates
+            Einstellungen
           </h2>
           <IconButton label="Schließen" onClick={onClose}>
             <X size={18} />
@@ -75,6 +77,17 @@ export function Settings({ onClose }: { onClose: () => void }) {
               <div className="text-sm text-muted">Version {currentVersion || "–"}</div>
             </div>
           </div>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">Dein Name</h3>
+            <input
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+              placeholder="Name für Kommentare und Ausfüllen"
+              className="h-9 rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
+            />
+            <p className="text-xs text-muted">Erscheint als Verfasser deiner Kommentare, Markierungen und Unterschriften.</p>
+          </section>
 
           <section className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold">Update-Kanal</h3>

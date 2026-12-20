@@ -50,10 +50,10 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use xypdf_engine::{BlockKey, CombineSource, DocId, Document, Edit, Session, TextBlock, block_overlapping, commands};
-use xypdf_render::{PageRenderer, PageText, RenderConfig, RenderRequest, RequestKind};
+use xypdf_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 pub use tools::{ToolDef, tools};
-pub use xypdf_render::Pixels;
+pub use xypdf_render::{PageText, Pixels, TextGlyph};
 
 use text_cache::TextCache;
 

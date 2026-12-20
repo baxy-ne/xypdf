@@ -300,11 +300,22 @@ impl Automation {
             .iter()
             .map(|f| {
                 let w = f.widgets.first();
-                let rect = w.and_then(|w| {
+                let view_rect = |w: &xypdf_engine::FormWidget| {
                     let p = doc.info.pages.get(w.page?)?;
                     let (a, b) = (p.user_to_view(w.rect[0] as f32, w.rect[1] as f32), p.user_to_view(w.rect[2] as f32, w.rect[3] as f32));
                     Some([a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])].map(|v| (v * 100.0).round() / 100.0))
-                });
+                };
+                let rect = w.and_then(view_rect);
+                // Every widget (a radio group's buttons, a field shown on several pages): where
+                // it is, so a viewer can put an input over each.
+                let widgets: Vec<Value> = f
+                    .widgets
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, w)| {
+                        Some(json!({ "widget": i.saturating_add(1), "page": w.page? + 1, "rect": view_rect(w)?, "rotation": w.rotation }))
+                    })
+                    .collect();
                 let mut v = json!({
                     "name": f.name,
                     "field_id": xypdf_engine::js::field_object_id(f.obj),
@@ -318,6 +329,7 @@ impl Automation {
                     "page": w.and_then(|w| w.page).map(|p| p + 1),
                     "rect": rect,
                     "rotation": w.map(|w| w.rotation).unwrap_or(0),
+                    "widgets": widgets,
                     "read_only": f.read_only(),
                     "required": f.has(field_flags::REQUIRED),
                 });

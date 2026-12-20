@@ -1,10 +1,47 @@
-import { ChevronLeft, ChevronRight, LayoutGrid, MoveHorizontal, PanelLeft, RotateCcw, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
-import { openContextMenu } from "./ContextMenu";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, LayoutGrid, MoveHorizontal, PanelLeft, RotateCcw, RotateCw, Search, ZoomIn, ZoomOut } from "lucide-react";
+import { openSearch } from "@/lib/search";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type FormField, useToolData } from "@/lib/pageData";
+import { authorArgs } from "@/lib/author";
+import { type MarkKind, markArgs, type SavedMark, savedMark } from "@/lib/signature";
 import { nextZoom, type OpenDoc, useDocs, ZOOM_MAX, ZOOM_MIN } from "@/lib/store";
+import { openContextMenu } from "./ContextMenu";
 import { DocActions } from "./DocActions";
+import { CommentLayer, type CommentStyle } from "./CommentLayer";
+import { CommentsPanel } from "./CommentsPanel";
+import { EditLayer, type TextStyle } from "./EditLayer";
+import { type Markup, TextLayer } from "./TextLayer";
+import { FillLayer } from "./FillLayer";
+import { FormLayer, widgetsOn } from "./FormLayer";
+import { ModeBar, ModeTools } from "./ModeBar";
 import { PageView } from "./PageView";
-import { Button, cn, IconButton } from "./ui";
+import { SearchBar, SearchHits } from "./SearchBar";
+import { SignatureDialog } from "./SignatureDialog";
+import { cn, IconButton } from "./ui";
+
+const STYLE_KEY = "xypdf.textStyle";
+const FILL_SIZE_KEY = "xypdf.fillFontSize";
+const COMMENT_STYLE_KEY = "xypdf.commentStyle";
+
+function loadCommentStyle(): CommentStyle {
+  const fallback: CommentStyle = { color: "#FFE14D", width: 2, stamp: "approved" };
+  try {
+    return { ...fallback, ...JSON.parse(localStorage.getItem(COMMENT_STYLE_KEY) ?? "{}") };
+  } catch {
+    return fallback;
+  }
+}
+
+const MARKUPS: Partial<Record<string, Markup>> = { "comment-highlight": "highlight", "comment-underline": "underline", "comment-strikeout": "strikeout" };
+
+function loadStyle(): TextStyle {
+  const fallback: TextStyle = { size: 12, font: "helvetica", color: "#000000", bold: false, italic: false };
+  try {
+    return { ...fallback, ...JSON.parse(localStorage.getItem(STYLE_KEY) ?? "{}") };
+  } catch {
+    return fallback;
+  }
+}
 
 const PAGE_GAP = 16;
 const PAD = 32;
@@ -21,6 +58,43 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   const current = useRef(doc.page);
   current.current = doc.page;
   const widest = Math.max(1, ...doc.pages.map((p) => p.width));
+  const [textStyle, setTextStyleState] = useState(loadStyle);
+  const setTextStyle = (next: TextStyle) => {
+    setTextStyleState(next);
+    localStorage.setItem(STYLE_KEY, JSON.stringify(next));
+  };
+  const [fillSize, setFillSizeState] = useState(() => Number(localStorage.getItem(FILL_SIZE_KEY)) || 11);
+  const setFillSize = (v: number) => {
+    setFillSizeState(v);
+    localStorage.setItem(FILL_SIZE_KEY, String(v));
+  };
+  const [commentStyle, setCommentStyleState] = useState(loadCommentStyle);
+  const setCommentStyle = (next: CommentStyle) => {
+    setCommentStyleState(next);
+    localStorage.setItem(COMMENT_STYLE_KEY, JSON.stringify(next));
+  };
+  const [commentsOpen, setCommentsOpen] = useState(true);
+  const markup = doc.mode === "comment" ? (MARKUPS[doc.tool] ?? null) : null;
+  const [signing, setSigning] = useState<{ kind: MarkKind; page: number; at: [number, number] } | null>(null);
+
+  // Form fields, filled in place in every mode but Edit.
+  const forms = useToolData<{ fields: FormField[] }>(doc.id, doc.revision, "form_fields", {}, doc.mode !== "edit");
+  const fieldsByPage = useMemo(() => {
+    const map = new Map<number, ReturnType<typeof widgetsOn>>();
+    for (const p of doc.pages) {
+      const on = widgetsOn(forms?.fields ?? [], p.page);
+      if (on.length) map.set(p.page, on);
+    }
+    return map;
+  }, [forms, doc.pages]);
+
+  /** Places the saved signature or initials, or asks for them first. */
+  const placeMark = (kind: MarkKind, page: number, at: [number, number]) => {
+    const mark = savedMark(kind);
+    if (mark) void place(kind, mark, page, at);
+    else setSigning({ kind, page, at });
+  };
+  const place = (kind: MarkKind, mark: SavedMark, page: number, at: [number, number]) => edit(doc.id, "fill_sign_add", { page, type: kind, at, ...markArgs(mark), ...authorArgs() });
 
   // Fit width follows the window size.
   useLayoutEffect(() => {
@@ -149,11 +223,26 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
         <IconButton label="Seite drehen" onClick={() => void edit(doc.id, "page_rotate", { pages: [doc.page], degrees: 90 })}>
           <RotateCw size={18} />
         </IconButton>
+        <IconButton label="Suchen (Strg F)" onClick={() => openSearch(doc.id)}>
+          <Search size={18} />
+        </IconButton>
         <div className="flex-1" />
-        <Button variant="ghost" className="h-8" onClick={() => update(doc.id, { mode: "organize", selection: [doc.page] })}>
-          <LayoutGrid size={16} /> Seiten organisieren
-        </Button>
+        <ModeBar doc={doc} />
       </div>
+      <SearchBar doc={doc} />
+      <ModeTools
+        doc={doc}
+        fillSize={fillSize}
+        setFillSize={setFillSize}
+        textStyle={textStyle}
+        setTextStyle={setTextStyle}
+        onCreateMark={(kind) => setSigning({ kind, page: 0, at: [0, 0] })}
+        hasFields={forms ? forms.fields.length > 0 : null}
+        commentStyle={commentStyle}
+        setCommentStyle={setCommentStyle}
+        commentsOpen={commentsOpen}
+        toggleComments={() => setCommentsOpen((v) => !v)}
+      />
 
       <div className="flex min-h-0 flex-1">
         {sidebar && (
@@ -168,7 +257,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                   className="flex flex-col items-center gap-1.5 rounded-md p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <PageView
-                    key={doc.revision}
+                    revision={doc.revision}
                     doc={doc.id}
                     page={p.page}
                     width={p.width}
@@ -206,7 +295,8 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           <div className="flex min-w-fit flex-col items-center" style={{ padding: PAD, gap: PAGE_GAP }}>
             {doc.pages.map((p) => (
               <PageView
-                key={`${p.page}-${doc.revision}`}
+                key={p.page}
+                revision={doc.revision}
                 doc={doc.id}
                 page={p.page}
                 width={p.width}
@@ -214,11 +304,44 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                 zoom={doc.zoom}
                 root={scroller}
                 onVisible={onVisible}
-              />
+              >
+                {(near) => (
+                  <>
+                    <SearchHits doc={doc.id} page={p.page} zoom={doc.zoom} />
+                    {(doc.mode === "read" || (doc.mode === "comment" && markup)) && (
+                      <TextLayer doc={doc.id} revision={doc.revision} page={p.page} zoom={doc.zoom} near={near} markup={markup} color={markup === "highlight" ? commentStyle.color : undefined} />
+                    )}
+                    {doc.mode === "comment" && <CommentLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} style={commentStyle} />}
+                    {doc.mode === "fill" && <FillLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} fontSize={fillSize} placeMark={placeMark} />}
+                    {/* Fields above the Fill & Sign layer: a click in a field always fills the field. */}
+                    {doc.mode !== "edit" && fieldsByPage.has(p.page) && (
+                      <div className="pointer-events-none absolute inset-0 z-20 [&>*]:pointer-events-auto">
+                        <FormLayer doc={doc.id} widgets={fieldsByPage.get(p.page) ?? []} zoom={doc.zoom} />
+                      </div>
+                    )}
+                    {doc.mode === "edit" && (
+                      <EditLayer doc={doc.id} revision={doc.revision} page={p.page} zoom={doc.zoom} tool={doc.tool} style={textStyle} near={near} />
+                    )}
+                  </>
+                )}
+              </PageView>
             ))}
           </div>
         </div>
+        {doc.mode === "comment" && commentsOpen && <CommentsPanel doc={doc} onClose={() => setCommentsOpen(false)} />}
       </div>
+      {signing && (
+        <SignatureDialog
+          kind={signing.kind}
+          onClose={() => setSigning(null)}
+          onDone={(mark) => {
+            const s = signing;
+            setSigning(null);
+            // page 0: only made or changed from the toolbar, not placed.
+            if (s.page > 0) void place(s.kind, mark, s.page, s.at);
+          }}
+        />
+      )}
     </div>
   );
 }

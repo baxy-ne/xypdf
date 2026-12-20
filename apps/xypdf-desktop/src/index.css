@@ -66,3 +66,54 @@ canvas.page {
 ::-webkit-scrollbar-thumb:hover {
   background-color: color-mix(in srgb, var(--color-muted) 70%, transparent);
 }
+
+/* Form fields over the page: tinted like other PDF viewers do, so they are easy to find. */
+.form-widget {
+  background: rgb(204 222 255 / 0.4);
+  border: 1px solid transparent;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.form-widget:hover:not(:disabled) {
+  border-color: var(--color-brand);
+}
+.form-widget:disabled {
+  cursor: default;
+  background: transparent;
+}
+/* Text inputs cover the page's own drawing of the value, so it never shows twice. */
+.form-input {
+  background: rgb(228 237 255);
+  color: #000;
+  font-family: Helvetica, Arial, sans-serif;
+  outline: none;
+  cursor: text;
+  user-select: text;
+}
+.form-input:focus {
+  background: #fff;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px rgb(11 95 204 / 0.25);
+}
+.form-required {
+  border-color: rgb(198 40 40 / 0.6);
+}
+
+/* Edit mode: every editable object shows its outline on hover; the selected one stays outlined. */
+.edit-object {
+  border: 1px dashed transparent;
+  border-radius: 2px;
+}
+.edit-object:hover {
+  border-color: var(--color-brand);
+  background: rgb(11 95 204 / 0.05);
+}
+.edit-selected {
+  border: 1px solid var(--color-brand);
+  background: rgb(11 95 204 / 0.06);
+}
+.edit-moving {
+  border: 1px solid var(--color-brand);
+  background: rgb(11 95 204 / 0.12);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}

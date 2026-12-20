@@ -2,6 +2,7 @@
 //! PDF operation goes through the headless engine in [`engine`].
 
 mod engine;
+mod files;
 mod updates;
 
 use std::path::Path;
@@ -16,6 +17,12 @@ fn pdf_args(args: impl IntoIterator<Item = String>) -> Vec<String> {
 /// Files the app was started with, taken once by the window when it is ready.
 #[derive(Default)]
 struct StartupFiles(std::sync::Mutex<Vec<String>>);
+
+/// The signed-in user's name, the default author of comments (as other PDF editors use).
+#[tauri::command]
+fn user_name() -> String {
+    std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default()
+}
 
 #[tauri::command]
 fn startup_files(files: tauri::State<'_, StartupFiles>) -> Vec<String> {
@@ -42,7 +49,18 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(engine::Engine::default())
         .manage(startup)
-        .invoke_handler(tauri::generate_handler![engine::tool, engine::tools, engine::render_page, updates::check_update, startup_files])
+        .invoke_handler(tauri::generate_handler![
+            engine::tool,
+            engine::tools,
+            engine::render_page,
+            engine::page_text,
+            updates::check_update,
+            startup_files,
+            user_name,
+            files::saved_file_write,
+            files::saved_file_path,
+            files::saved_file_delete
+        ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
         eprintln!("xypdf: {e}");

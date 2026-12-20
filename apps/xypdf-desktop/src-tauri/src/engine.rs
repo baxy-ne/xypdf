@@ -74,6 +74,18 @@ pub async fn render_page(engine: State<'_, Engine>, doc: u64, page: usize, scale
     Ok(Response::new(out))
 }
 
+/// The glyphs of page `page` (1-based), for text selection, copy and markup: `text[i]` is glyph
+/// i's text, `boxes[4i..4i+4]` its box in points from the top-left of the page, `line[i]` its
+/// line (reading order) and `space[i]` whether a word break comes before it on its line.
+#[tauri::command]
+pub async fn page_text(engine: State<'_, Engine>, doc: u64, page: usize) -> Result<Value, String> {
+    let text = with_engine(&engine, move |session| session.page_glyphs(doc, page).map_err(|e| e.to_string())).await?;
+    let round = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
+    let boxes: Vec<f64> = text.glyphs.iter().flat_map(|g| g.rect.map(round)).collect();
+    let chars: Vec<&str> = text.glyphs.iter().map(|g| g.text.as_str()).collect();
+    Ok(json!({ "text": chars, "boxes": boxes, "line": text.line_of, "space": text.space_before }))
+}
+
 /// Premultiplied RGBA → straight RGBA, in place (canvas `ImageData` is straight).
 fn unpremultiply(rgba: &mut [u8]) {
     for [r, g, b, a] in rgba.as_chunks_mut::<4>().0 {

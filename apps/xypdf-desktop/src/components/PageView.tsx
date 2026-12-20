@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorText, renderPage } from "@/lib/engine";
 import { schedule } from "@/lib/renderQueue";
 import { cn } from "./ui";
@@ -11,27 +11,33 @@ type Props = {
   height: number;
   /** CSS pixels per point. */
   zoom: number;
+  /** The document's revision: a new one draws the page again, keeping the old picture until then. */
+  revision?: number;
   /** The scroll container, for visibility. */
   root: HTMLElement | null;
   className?: string;
   onVisible?: (page: number, ratio: number) => void;
+  /** Interactive layers over the page (form fields, Fill & Sign, editing), in CSS pixels = points × zoom.
+   *  A function gets whether the page is near the view, to load its data only then. */
+  children?: ReactNode | ((near: boolean) => ReactNode);
 };
 
 /**
  * One page: a placeholder of the right size that renders its picture when it comes near the
  * view, at exactly one canvas pixel per device pixel, and lets it go again far out of view.
  */
-export function PageView({ doc, page, width, height, zoom, root, className, onVisible }: Props) {
+export function PageView({ doc, page, width, height, zoom, revision = 0, root, className, onVisible, children }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(false);
   const [inView, setInView] = useState(false);
-  const [rendered, setRendered] = useState<number | null>(null);
+  const [rendered, setRendered] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cssWidth = Math.max(1, Math.round(width * zoom));
   const cssHeight = Math.max(1, Math.round(height * zoom));
   const dpr = window.devicePixelRatio || 1;
   const scale = zoom * dpr;
+  const want = `${scale}|${revision}`;
 
   // Near the view (two screens around it): keep a picture. In view: report how much shows.
   useEffect(() => {
@@ -63,7 +69,7 @@ export function PageView({ doc, page, width, height, zoom, root, className, onVi
       }
       return;
     }
-    if (rendered === scale) return;
+    if (rendered === want) return;
     let alive = true;
     let cancel = () => {};
     // A short pause lets a zoom gesture settle before the engine renders.
@@ -77,19 +83,19 @@ export function PageView({ doc, page, width, height, zoom, root, className, onVi
           c.width = raster.width;
           c.height = raster.height;
           c.getContext("2d")?.putImageData(raster.data, 0, 0);
-          setRendered(scale);
+          setRendered(want);
           setError(null);
         } catch (e) {
           if (alive) setError(errorText(e));
         }
       }, inView);
-    }, rendered === null ? 0 : 120);
+    }, rendered === null || rendered.startsWith(`${scale}|`) ? 0 : 120);
     return () => {
       alive = false;
       window.clearTimeout(timer);
       cancel();
     };
-  }, [near, inView, scale, doc, page, rendered]);
+  }, [near, inView, scale, want, doc, page, rendered]);
 
   return (
     <div
@@ -100,6 +106,7 @@ export function PageView({ doc, page, width, height, zoom, root, className, onVi
     >
       {/* Drawn at device pixels, shown at CSS pixels: no scaling, no blur. */}
       <canvas ref={canvas} className="page absolute inset-0 h-full w-full" />
+      {typeof children === "function" ? children(near) : children}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">
           Seite {page} konnte nicht dargestellt werden: {error}

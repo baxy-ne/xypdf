@@ -284,7 +284,7 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
                 {dropAfter && <div className="absolute top-3 bottom-8 -right-3 w-1 rounded-full bg-brand" />}
                 <div className="flex items-center justify-center" style={{ width: size, height: size * 1.3 }}>
                   <PageView
-                    key={doc.revision}
+                    revision={doc.revision}
                     doc={doc.id}
                     page={p.page}
                     width={p.width}

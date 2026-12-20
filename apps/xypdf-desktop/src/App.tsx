@@ -15,14 +15,18 @@ import { UpdateCard } from "./components/UpdateCard";
 import { Viewer } from "./components/Viewer";
 import { startupFiles } from "./lib/engine";
 import { ask } from "./lib/dialogs";
+import { clearSelection, selectedText } from "./lib/text";
 import { useActiveDoc, useDocs } from "./lib/store";
+import { openSearch } from "./lib/search";
 import { checkForUpdate, useUpdates } from "./lib/updater";
 
 const isPdf = (path: string) => path.toLowerCase().endsWith(".pdf");
 
 export function App() {
-  const { docs, activeId, error, busy, open, close, activate, dismissError, save, edit } = useDocs();
+  const { docs, activeId, error, notice, busy, open, close, activate, dismissError, save, edit } = useDocs();
   const active = useActiveDoc();
+  // A selection belongs to the page it was made on: switching documents drops it.
+  useEffect(() => clearSelection(), [activeId]);
   const [settings, setSettings] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [combining, setCombining] = useState<string[] | null>(null);
@@ -128,7 +132,10 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey) return;
       const key = e.key.toLowerCase();
-      if (key === "o") void pickFiles();
+      if (key === "c" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && selectedText()) {
+        void navigator.clipboard.writeText(selectedText());
+      } else if (key === "f" && activeId !== null) openSearch(activeId);
+      else if (key === "o") void pickFiles();
       else if (key === "s" && activeId !== null) void save(activeId, e.shiftKey);
       else if (key === "z" && activeId !== null && !(e.target instanceof HTMLInputElement)) void edit(activeId, e.shiftKey ? "edit_redo" : "edit_undo");
       else if (key === "y" && activeId !== null && !(e.target instanceof HTMLInputElement)) void edit(activeId, "edit_redo");
@@ -195,7 +202,7 @@ export function App() {
           </button>
         </div>
         {busy > 0 && <Loader2 size={16} className="my-auto mr-2 animate-spin text-brand" aria-label="Arbeitet …" />}
-        <IconButton label="Über & Updates" className="my-auto" onClick={() => setSettings(true)}>
+        <IconButton label="Einstellungen" className="my-auto" onClick={() => setSettings(true)}>
           <SettingsIcon size={17} />
         </IconButton>
       </header>
@@ -206,6 +213,12 @@ export function App() {
           <IconButton label="Meldung schließen" onClick={dismissError}>
             <X size={16} />
           </IconButton>
+        </div>
+      )}
+
+      {notice && (
+        <div role="status" className="border-b border-line bg-brand-soft px-4 py-2 text-sm text-brand">
+          {notice}
         </div>
       )}
 

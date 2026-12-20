@@ -153,6 +153,18 @@ impl Automation {
         Ok(p as usize - 1)
     }
 
+    /// The glyphs of page `page` (1-based) of document `doc` with their boxes, lines and word
+    /// breaks, for an embedder's text selection, copy and markup. It shares the text cache with
+    /// the text tools, so a page is extracted once.
+    pub fn page_glyphs(&mut self, doc: u64, page: usize) -> Result<Arc<PageText>> {
+        let id = DocId(doc);
+        let n = self.session.get(id).ok_or_else(|| failed(format!("no open document with id {doc} (see doc_list)")))?.info.pages.len();
+        if page < 1 || page > n {
+            return Err(ToolError::InvalidArgs(format!("page {page} is out of range: the document has {n} pages")));
+        }
+        self.page_texts(id, &[page - 1])?.into_iter().next().ok_or_else(|| failed(format!("page {page} has no text")))
+    }
+
     /// The text of `pages` (0-based), from the cache or extracted in parallel.
     pub(crate) fn page_texts(&mut self, id: DocId, pages: &[usize]) -> Result<Vec<Arc<PageText>>> {
         self.page_texts_from(id, pages, TextSource::Stored)
