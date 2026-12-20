@@ -1,8 +1,8 @@
-import { ChevronLeft, ChevronRight, MoveHorizontal, PanelLeft, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid, MoveHorizontal, PanelLeft, Redo2, RotateCw, Save, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { nextZoom, type OpenDoc, useDocs, ZOOM_MAX, ZOOM_MIN } from "@/lib/store";
 import { PageView } from "./PageView";
-import { cn, IconButton } from "./ui";
+import { Button, cn, IconButton } from "./ui";
 
 const PAGE_GAP = 16;
 const PAD = 32;
@@ -10,6 +10,8 @@ const THUMB_WIDTH = 132;
 
 export function Viewer({ doc }: { doc: OpenDoc }) {
   const update = useDocs((s) => s.update);
+  const edit = useDocs((s) => s.edit);
+  const save = useDocs((s) => s.save);
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [thumbScroller, setThumbScroller] = useState<HTMLDivElement | null>(null);
   const [sidebar, setSidebar] = useState(true);
@@ -104,6 +106,15 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
         <IconButton label={sidebar ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"} onClick={() => setSidebar((v) => !v)}>
           <PanelLeft size={18} />
         </IconButton>
+        <IconButton label="Speichern (Strg S)" disabled={!doc.dirty && doc.path !== null} onClick={() => void save(doc.id)}>
+          <Save size={18} />
+        </IconButton>
+        <IconButton label="Rückgängig (Strg Z)" disabled={!doc.canUndo} onClick={() => void edit(doc.id, "edit_undo")}>
+          <Undo2 size={18} />
+        </IconButton>
+        <IconButton label="Wiederholen (Strg Y)" disabled={!doc.canRedo} onClick={() => void edit(doc.id, "edit_redo")}>
+          <Redo2 size={18} />
+        </IconButton>
         <div className="mx-2 h-5 w-px bg-line" />
         <IconButton label="Vorherige Seite" disabled={doc.page <= 1} onClick={() => goTo(doc.page - 1)}>
           <ChevronLeft size={18} />
@@ -143,6 +154,13 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
         >
           <MoveHorizontal size={18} />
         </IconButton>
+        <IconButton label="Seite drehen" onClick={() => void edit(doc.id, "page_rotate", { pages: [doc.page], degrees: 90 })}>
+          <RotateCw size={18} />
+        </IconButton>
+        <div className="flex-1" />
+        <Button variant="ghost" className="h-8" onClick={() => update(doc.id, { mode: "organize", selection: [doc.page] })}>
+          <LayoutGrid size={16} /> Seiten organisieren
+        </Button>
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -158,6 +176,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                   className="flex flex-col items-center gap-1.5 rounded-md p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <PageView
+                    key={doc.revision}
                     doc={doc.id}
                     page={p.page}
                     width={p.width}
@@ -179,7 +198,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           <div className="flex min-w-fit flex-col items-center" style={{ padding: PAD, gap: PAGE_GAP }}>
             {doc.pages.map((p) => (
               <PageView
-                key={p.page}
+                key={`${p.page}-${doc.revision}`}
                 doc={doc.id}
                 page={p.page}
                 width={p.width}

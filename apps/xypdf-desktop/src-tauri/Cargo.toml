@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "xypdf-desktop"
 description = "xypdf desktop app: Tauri shell over the xypdf engine"
 version.workspace = true

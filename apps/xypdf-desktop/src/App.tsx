@@ -1,24 +1,30 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, X } from "lucide-react";
+import { Combine, FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { CombineDialog } from "./components/CombineDialog";
 import { Home } from "./components/Home";
+import { DialogHost } from "./components/Modal";
+import { Organizer } from "./components/Organizer";
 import { Settings } from "./components/Settings";
 import { cn, IconButton, Logo } from "./components/ui";
 import { UpdateCard } from "./components/UpdateCard";
 import { Viewer } from "./components/Viewer";
 import { startupFiles } from "./lib/engine";
+import { ask } from "./lib/dialogs";
 import { useActiveDoc, useDocs } from "./lib/store";
 import { checkForUpdate, useUpdates } from "./lib/updater";
 
 const isPdf = (path: string) => path.toLowerCase().endsWith(".pdf");
 
 export function App() {
-  const { docs, activeId, error, opening, open, close, activate, dismissError } = useDocs();
+  const { docs, activeId, error, busy, open, close, activate, dismissError, save, edit } = useDocs();
   const active = useActiveDoc();
   const [settings, setSettings] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [combining, setCombining] = useState<string[] | null>(null);
 
   const pickFiles = useCallback(async () => {
     const picked = await openDialog({ multiple: true, directory: false, filters: [{ name: "PDF-Dokumente", extensions: ["pdf"] }] });
@@ -51,11 +57,37 @@ export function App() {
     if (useUpdates.getState().autoCheck) void checkForUpdate(false);
   }, []);
 
+  // Closing the window with unsaved changes asks first.
+  useEffect(() => {
+    const window = getCurrentWindow();
+    const unlisten = window.onCloseRequested(async (e) => {
+      const dirty = useDocs.getState().docs.filter((d) => d.dirty);
+      if (!dirty.length) return;
+      e.preventDefault();
+      const choice = await ask({
+        title: "Ungespeicherte Änderungen",
+        message:
+          dirty.length === 1
+            ? `„${dirty[0]?.name}" hat ungespeicherte Änderungen. Trotzdem beenden?`
+            : `${dirty.length} Dokumente haben ungespeicherte Änderungen. Trotzdem beenden?`,
+        buttons: [
+          { id: "quit", label: "Beenden ohne Speichern", danger: true },
+          { id: "cancel", label: "Abbrechen", primary: true },
+        ],
+      });
+      if (choice === "quit") await window.destroy();
+    });
+    return () => void unlisten.then((f) => f());
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey) return;
       const key = e.key.toLowerCase();
       if (key === "o") void pickFiles();
+      else if (key === "s" && activeId !== null) void save(activeId, e.shiftKey);
+      else if (key === "z" && activeId !== null && !(e.target instanceof HTMLInputElement)) void edit(activeId, e.shiftKey ? "edit_redo" : "edit_undo");
+      else if (key === "y" && activeId !== null && !(e.target instanceof HTMLInputElement)) void edit(activeId, "edit_redo");
       else if (key === "w" && activeId !== null) void close(activeId);
       else if (key === "tab" && docs.length > 0) {
         const i = docs.findIndex((d) => d.id === activeId);
@@ -66,7 +98,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pickFiles, close, activate, activeId, docs]);
+  }, [pickFiles, close, activate, save, edit, activeId, docs]);
 
   return (
     <div className="flex h-full flex-col">
@@ -98,6 +130,7 @@ export function App() {
             >
               <FileText size={15} className="shrink-0 text-danger" />
               <span className="min-w-0 flex-1 truncate">{d.name}</span>
+              {d.dirty && <span className="h-2 w-2 shrink-0 rounded-full bg-brand group-hover:hidden" title="Ungespeicherte Änderungen" />}
               <IconButton
                 label="Schließen (Strg W)"
                 className="h-6 w-6 opacity-0 group-hover:opacity-100 group-aria-selected:opacity-100"
@@ -111,9 +144,13 @@ export function App() {
             </div>
           ))}
           <button type="button" onClick={() => void pickFiles()} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
-            {opening > 0 ? <Loader2 size={15} className="animate-spin" /> : <FolderOpen size={15} />} Öffnen
+            <FolderOpen size={15} /> Öffnen
+          </button>
+          <button type="button" onClick={() => setCombining([])} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
+            <Combine size={15} /> Zusammenfügen
           </button>
         </div>
+        {busy > 0 && <Loader2 size={16} className="my-auto mr-2 animate-spin text-brand" aria-label="Arbeitet …" />}
         <IconButton label="Über & Updates" className="my-auto" onClick={() => setSettings(true)}>
           <SettingsIcon size={17} />
         </IconButton>
@@ -128,7 +165,15 @@ export function App() {
         </div>
       )}
 
-      {active ? <Viewer key={active.id} doc={active} /> : <Home onOpen={() => void pickFiles()} />}
+      {active ? (
+        active.mode === "organize" ? (
+          <Organizer key={active.id} doc={active} />
+        ) : (
+          <Viewer key={active.id} doc={active} />
+        )
+      ) : (
+        <Home onOpen={() => void pickFiles()} onCombine={() => setCombining([])} />
+      )}
 
       {dragging && (
         <div className="pointer-events-none fixed inset-2 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-brand bg-brand-soft/80 text-lg font-medium text-brand">
@@ -137,6 +182,8 @@ export function App() {
       )}
       <UpdateCard />
       {settings && <Settings onClose={() => setSettings(false)} />}
+      {combining && <CombineDialog initial={combining} onClose={() => setCombining(null)} />}
+      <DialogHost />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Clock, FileText, FolderOpen } from "lucide-react";
+import { Clock, Combine, FileText, FolderOpen } from "lucide-react";
 import { useDocs } from "@/lib/store";
 import { Button, Logo } from "./ui";
 
@@ -12,7 +12,7 @@ function folder(path: string) {
   return parts.join("\\");
 }
 
-export function Home({ onOpen }: { onOpen: () => void }) {
+export function Home({ onOpen, onCombine }: { onOpen: () => void; onCombine: () => void }) {
   const recent = useDocs((s) => s.recent);
   const open = useDocs((s) => s.open);
   return (
@@ -35,6 +35,9 @@ export function Home({ onOpen }: { onOpen: () => void }) {
           <Button variant="primary" onClick={onOpen}>
             <FolderOpen size={16} /> PDF öffnen
             <span className="ml-1 text-xs font-normal opacity-75">Strg O</span>
+          </Button>
+          <Button onClick={onCombine}>
+            <Combine size={16} /> Dateien zusammenfügen
           </Button>
         </div>
 

@@ -1,11 +1,23 @@
+import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { create } from "zustand";
-import { closeDocument, type DocInfo, errorText, openDocument, type PageInfo } from "./engine";
+import { ask } from "./dialogs";
+import { closeDocument, type DocInfo, type DocSummary, errorText, openDocument, type PageInfo, tool } from "./engine";
+
+export type Mode = "read" | "organize";
 
 export type OpenDoc = {
   id: number;
   name: string;
   path: string | null;
   pages: PageInfo[];
+  dirty: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  /** Bumped after every change to the document, so its pictures are drawn again. */
+  revision: number;
+  mode: Mode;
+  /** Selected pages (1-based) in Organize. */
+  selection: number[];
   /** 1 = 100 %. */
   zoom: number;
   /** Fit the page width to the window; manual zoom turns it off. */
@@ -20,17 +32,24 @@ type State = {
   docs: OpenDoc[];
   activeId: number | null;
   error: string | null;
-  opening: number;
+  busy: number;
   recent: string[];
   open: (paths: string[]) => Promise<void>;
-  close: (id: number) => Promise<void>;
+  close: (id: number) => Promise<boolean>;
   activate: (id: number | null) => void;
   update: (id: number, change: Partial<OpenDoc>) => void;
+  /** Runs an engine tool on a document, then reads the document back. Returns the tool's result, or null on failure. */
+  edit: <T = Record<string, unknown>>(id: number, name: string, args?: Record<string, unknown>) => Promise<T | null>;
+  save: (id: number, saveAs?: boolean) => Promise<boolean>;
+  /** Runs `job` with the busy indicator; a failure shows in the error banner. */
+  task: <T>(job: () => Promise<T>) => Promise<T | null>;
+  fail: (message: string) => void;
   dismissError: () => void;
 };
 
 const RECENT_KEY = "xypdf.recent";
 const RECENT_MAX = 12;
+const PDF_FILTER = [{ name: "PDF-Dokument", extensions: ["pdf"] }];
 
 function loadRecent(): string[] {
   try {
@@ -49,10 +68,11 @@ function remember(recent: string[], path: string): string[] {
 
 function fromInfo(info: DocInfo): OpenDoc {
   return {
-    id: info.document.doc,
-    name: info.document.name,
-    path: info.document.path,
+    ...summaryFields(info.document),
     pages: info.pages,
+    revision: 0,
+    mode: "read",
+    selection: [],
     zoom: 1,
     fitWidth: true,
     page: 1,
@@ -60,58 +80,149 @@ function fromInfo(info: DocInfo): OpenDoc {
   };
 }
 
-export const useDocs = create<State>()((set, get) => ({
-  docs: [],
-  activeId: null,
-  error: null,
-  opening: 0,
-  recent: loadRecent(),
+/** `\\?\C:\…` (the engine's verbatim form) → `C:\…`. */
+export function displayPath(path: string): string {
+  return path.replace(/^\\\\\?\\UNC\\/, "\\\\").replace(/^\\\\\?\\/, "");
+}
 
-  async open(paths) {
-    for (const path of paths) {
-      const already = get().docs.find((d) => d.path && d.path.toLowerCase() === path.toLowerCase());
-      if (already) {
-        set({ activeId: already.id });
-        continue;
-      }
-      set((s) => ({ opening: s.opening + 1 }));
-      try {
-        const doc = fromInfo(await openDocument(path));
-        set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, recent: remember(s.recent, path) }));
-      } catch (e) {
-        set({ error: `„${path}" konnte nicht geöffnet werden: ${errorText(e)}` });
-      } finally {
-        set((s) => ({ opening: s.opening - 1 }));
-      }
-    }
-  },
+function summaryFields(d: DocSummary) {
+  return { id: d.doc, name: d.name, path: d.path ? displayPath(d.path) : null, dirty: d.dirty, canUndo: d.undo, canRedo: d.redo };
+}
 
-  async close(id) {
+export function fileName(path: string) {
+  return path.split(/[\\/]/).pop() ?? path;
+}
+
+export const useDocs = create<State>()((set, get) => {
+  /** Reads a document back after a change: pages, flags, a new revision; keeps page and selection in range. */
+  async function refresh(id: number) {
+    const info = await tool<DocInfo>("doc_info", { doc: id });
+    set((s) => ({
+      docs: s.docs.map((d) => {
+        if (d.id !== id) return d;
+        const n = info.pages.length;
+        return {
+          ...d,
+          ...summaryFields(info.document),
+          pages: info.pages,
+          revision: d.revision + 1,
+          page: Math.min(Math.max(1, d.page), Math.max(1, n)),
+          selection: d.selection.filter((p) => p <= n),
+        };
+      }),
+    }));
+  }
+
+  const task: State["task"] = async (job) => {
+    set((s) => ({ busy: s.busy + 1 }));
     try {
-      await closeDocument(id, true);
+      return await job();
     } catch (e) {
       set({ error: errorText(e) });
+      return null;
+    } finally {
+      set((s) => ({ busy: s.busy - 1 }));
     }
-    set((s) => {
-      const index = s.docs.findIndex((d) => d.id === id);
-      const docs = s.docs.filter((d) => d.id !== id);
-      const neighbour = docs[Math.min(index, docs.length - 1)];
-      return { docs, activeId: s.activeId === id ? (neighbour?.id ?? null) : s.activeId };
-    });
-  },
+  };
 
-  activate(id) {
-    set({ activeId: id });
-  },
+  return {
+    docs: [],
+    activeId: null,
+    error: null,
+    busy: 0,
+    recent: loadRecent(),
 
-  update(id, change) {
-    set((s) => ({ docs: s.docs.map((d) => (d.id === id ? { ...d, ...change } : d)) }));
-  },
+    async open(paths) {
+      for (const path of paths) {
+        const already = get().docs.find((d) => d.path && d.path.toLowerCase() === path.toLowerCase());
+        if (already) {
+          set({ activeId: already.id });
+          continue;
+        }
+        await task(async () => {
+          try {
+            const doc = fromInfo(await openDocument(path));
+            set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, recent: remember(s.recent, path) }));
+          } catch (e) {
+            throw new Error(`„${fileName(path)}" konnte nicht geöffnet werden: ${errorText(e)}`);
+          }
+        });
+      }
+    },
 
-  dismissError() {
-    set({ error: null });
-  },
-}));
+    async close(id) {
+      const doc = get().docs.find((d) => d.id === id);
+      if (!doc) return true;
+      if (doc.dirty) {
+        const choice = await ask({
+          title: "Änderungen speichern?",
+          message: `„${doc.name}" wurde geändert. Sollen die Änderungen gespeichert werden?`,
+          buttons: [
+            { id: "save", label: "Speichern", primary: true },
+            { id: "discard", label: "Nicht speichern" },
+            { id: "cancel", label: "Abbrechen" },
+          ],
+        });
+        if (choice === "cancel" || choice === null) return false;
+        if (choice === "save" && !(await get().save(id))) return false;
+      }
+      await task(() => closeDocument(id, true));
+      set((s) => {
+        const index = s.docs.findIndex((d) => d.id === id);
+        const docs = s.docs.filter((d) => d.id !== id);
+        const neighbour = docs[Math.min(index, docs.length - 1)];
+        return { docs, activeId: s.activeId === id ? (neighbour?.id ?? null) : s.activeId };
+      });
+      return true;
+    },
+
+    activate(id) {
+      set({ activeId: id });
+    },
+
+    update(id, change) {
+      set((s) => ({ docs: s.docs.map((d) => (d.id === id ? { ...d, ...change } : d)) }));
+    },
+
+    async edit(id, name, args = {}) {
+      return task(async () => {
+        try {
+          return await tool(name, { doc: id, ...args });
+        } finally {
+          await refresh(id);
+        }
+      });
+    },
+
+    async save(id, saveAs = false) {
+      const doc = get().docs.find((d) => d.id === id);
+      if (!doc) return false;
+      let path: string | undefined;
+      if (saveAs || !doc.path) {
+        const picked = await saveDialog({ defaultPath: doc.path ?? doc.name, filters: PDF_FILTER });
+        if (!picked) return false;
+        path = picked.toLowerCase().endsWith(".pdf") ? picked : `${picked}.pdf`;
+      }
+      const result = await task(async () => {
+        await tool("doc_save", path ? { doc: id, path } : { doc: id });
+        await refresh(id);
+        return true;
+      });
+      if (result && path) set((s) => ({ recent: remember(s.recent, path) }));
+      return result ?? false;
+    },
+
+    task,
+
+    fail(message) {
+      set({ error: message });
+    },
+
+    dismissError() {
+      set({ error: null });
+    },
+  };
+});
 
 export function useActiveDoc(): OpenDoc | undefined {
   return useDocs((s) => s.docs.find((d) => d.id === s.activeId));
@@ -124,4 +235,21 @@ export const ZOOM_MAX = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 8;
 export function nextZoom(zoom: number, direction: 1 | -1): number {
   const steps = direction > 0 ? ZOOM_STEPS : [...ZOOM_STEPS].reverse();
   return steps.find((z) => (direction > 0 ? z > zoom + 0.001 : z < zoom - 0.001)) ?? zoom;
+}
+
+/** "1-3, 7" for a sorted page list. */
+export function pageRanges(pages: number[]): string {
+  const out: string[] = [];
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  for (let i = 0; i < sorted.length; ) {
+    const start = sorted[i] ?? 0;
+    let end = start;
+    while (sorted[i + 1] === end + 1) {
+      end++;
+      i++;
+    }
+    out.push(start === end ? String(start) : `${start}–${end}`);
+    i++;
+  }
+  return out.join(", ");
 }
