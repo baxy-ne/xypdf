@@ -1,12 +1,17 @@
 import { MessageSquare, Pencil, Reply, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { authorArgs } from "@/lib/author";
 import { t } from "@/lib/i18n";
-import { type Rect, useToolData } from "@/lib/pageData";
+import type { Rect } from "@/lib/pageData";
 import { type OpenDoc, useDocs } from "@/lib/store";
 import { Button, cn, IconButton } from "./ui";
 
-type Comment = {
+/** Which comment is picked (clicked, on the page or in the list) and which one the mouse is over,
+ *  so the page marks it and the list shows its card. `scroll` asks the list to bring it into view. */
+export const useCommentFocus = create<{ doc: number; picked: string | null; hover: string | null; scroll: number }>()(() => ({ doc: 0, picked: null, hover: null, scroll: 0 }));
+
+export type Comment = {
   id: string;
   index: number;
   page: number;
@@ -37,12 +42,69 @@ const TYPE_NAMES: Record<string, string> = {
   FileAttachment: t("Anhang"),
 };
 
+/** The number badge a comment has both on the page and in the list, in its colour. */
+export function CommentNumber({ n, color, active, className }: { n: number; color: string | null; active?: boolean; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full border-2 bg-white px-1 text-[10px] leading-none font-bold text-black shadow-sm",
+        active && "scale-125 ring-2 ring-brand",
+        className,
+      )}
+      style={{ borderColor: color ?? "#999" }}
+    >
+      {n}
+    </span>
+  );
+}
+
+/** The numbers and outlines of one page's comments: a click on a number picks the comment and
+ *  shows its card in the list; the picked one (or the one under the mouse in the list) is outlined. */
+export function CommentMarks({ doc, comments, zoom }: { doc: number; comments: { c: Comment; n: number }[]; zoom: number }) {
+  const focus = useCommentFocus();
+  const active = (id: string) => focus.doc === doc && (focus.picked === id || focus.hover === id);
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30">
+      {comments.map(({ c, n }) => {
+        const [x0, y0, x1, y1] = c.rect;
+        return (
+          <div key={c.id}>
+            {active(c.id) && (
+              <div
+                className="absolute animate-pulse rounded-sm border-2 border-brand"
+                style={{ left: x0 * zoom - 3, top: y0 * zoom - 3, width: (x1 - x0) * zoom + 6, height: (y1 - y0) * zoom + 6 }}
+              />
+            )}
+            <button
+              type="button"
+              title={c.contents || (TYPE_NAMES[c.type] ?? c.type)}
+              className="pointer-events-auto absolute cursor-pointer"
+              style={{ left: x1 * zoom - 6, top: y0 * zoom - 12 }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseEnter={() => useCommentFocus.setState({ doc, hover: c.id })}
+              onMouseLeave={() => useCommentFocus.setState({ hover: null })}
+              onClick={() => useCommentFocus.setState((s) => ({ doc, picked: c.id, scroll: s.scroll + 1 }))}
+            >
+              <CommentNumber n={n} color={c.color} active={active(c.id)} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The comments of a document: jump to one, change its text, reply, delete. */
-export function CommentsPanel({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
+export function CommentsPanel({ doc, comments, onClose }: { doc: OpenDoc; comments: Comment[]; onClose: () => void }) {
   const { update, edit } = useDocs();
-  const data = useToolData<{ comments: Comment[] }>(doc.id, doc.revision, "comment_list", {});
   const [editing, setEditing] = useState<{ id: string; text: string; reply: boolean } | null>(null);
-  const comments = data?.comments ?? [];
+  const focus = useCommentFocus();
+  const cards = useRef(new Map<string, HTMLDivElement>());
+  // A number clicked on the page: bring its card into view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per click on a number (`scroll`), not on hover
+  useEffect(() => {
+    if (focus.doc === doc.id && focus.picked) cards.current.get(focus.picked)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focus.scroll]);
 
   const save = async () => {
     if (!editing) return;
@@ -90,14 +152,26 @@ export function CommentsPanel({ doc, onClose }: { doc: OpenDoc; onClose: () => v
             {t("Noch keine Kommentare. Wähle oben ein Werkzeug und markiere Text oder klicke auf die Seite.")}
           </div>
         )}
-        {comments.map((c) => (
+        {comments.map((c, i) => (
           <div
             key={c.id}
-            className={cn("mb-2 rounded-lg border bg-surface p-2.5 text-sm", doc.page === c.page ? "border-brand/40" : "border-line")}
-            onClick={() => update(doc.id, { scrollTo: c.page })}
+            ref={(el) => {
+              if (el) cards.current.set(c.id, el);
+              else cards.current.delete(c.id);
+            }}
+            className={cn(
+              "mb-2 cursor-pointer rounded-lg border bg-surface p-2.5 text-sm transition-shadow",
+              focus.doc === doc.id && focus.picked === c.id ? "border-brand ring-2 ring-brand/40" : doc.page === c.page ? "border-brand/40" : "border-line",
+            )}
+            onMouseEnter={() => useCommentFocus.setState({ doc: doc.id, hover: c.id })}
+            onMouseLeave={() => useCommentFocus.setState({ hover: null })}
+            onClick={() => {
+              useCommentFocus.setState({ doc: doc.id, picked: c.id });
+              update(doc.id, { scrollTo: c.page });
+            }}
           >
             <div className="flex items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: c.color ?? "#999" }} />
+              <CommentNumber n={i + 1} color={c.color} />
               <span className="font-medium">{TYPE_NAMES[c.type] ?? c.type}</span>
               <span className="text-xs text-muted">{t("S. {page}", { page: c.page })}</span>
               <div className="flex-1" />

@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Combine, FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, Wrench, X } from "lucide-react";
+import { FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AllTools } from "./components/AllTools";
 import { ToolDialog } from "./components/ToolDialogs";
@@ -231,9 +231,6 @@ export function App() {
           ))}
           <button type="button" onClick={() => void pickFiles()} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
             <FolderOpen size={15} /> {t("Öffnen")}
-          </button>
-          <button type="button" onClick={() => setCombining([])} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
-            <Combine size={15} /> {t("Zusammenfügen")}
           </button>
           <button type="button" onClick={() => showAllTools()} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
             <Wrench size={15} /> {t("Alle Werkzeuge")}

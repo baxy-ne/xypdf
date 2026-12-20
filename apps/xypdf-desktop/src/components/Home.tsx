@@ -26,7 +26,7 @@ const TILES: [string, string, LucideIcon, HomeAction, string][] = [
   [t("Zusammenfügen"), t("Mehrere Dateien zu einem PDF"), Combine, { combine: true }, "#0891B2"],
   [t("Exportieren"), t("In Word, Bilder, Text"), FileDown, { dialog: "export" }, "#2563EB"],
   [t("Schwärzen"), t("Inhalte endgültig entfernen"), EyeOff, { mode: "redact" }, "#DC2626"],
-  [t("Schützen"), t("Mit Passwort verschlüsseln"), Lock, { dialog: "protect" }, "#4B5563"],
+  [t("Schützen"), t("Passwort setzen oder entfernen"), Lock, { dialog: "protect" }, "#4B5563"],
   [t("Verkleinern"), t("Dateigröße reduzieren"), Minimize2, { dialog: "compress" }, "#16A34A"],
   [t("Text erkennen"), t("Scans durchsuchbar machen (OCR)"), ScanText, { dialog: "ocr" }, "#9333EA"],
   [t("Alle Werkzeuge"), t("Über 200 Funktionen"), Wrench, { allTools: true }, "#334155"],
@@ -63,7 +63,7 @@ export function Home({ onOpen, onCombine, onTool }: { onOpen: () => void; onComb
 
         <section>
           <h2 className="mb-2 text-sm font-semibold text-muted">{t("Werkzeuge")}</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {TILES.map(([title, hint, Icon, action, color]) => (
               <button
                 key={title}
@@ -74,9 +74,9 @@ export function Home({ onOpen, onCombine, onTool }: { onOpen: () => void; onComb
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: color }}>
                   <Icon size={18} />
                 </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">{title}</span>
-                  <span className="block text-xs text-muted">{hint}</span>
+                <span className="min-w-0 hyphens-auto break-words">
+                  <span className="block text-sm leading-snug font-medium">{title}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{hint}</span>
                 </span>
               </button>
             ))}

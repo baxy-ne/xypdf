@@ -1,6 +1,6 @@
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, Loader2, Lock, LockOpen } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { tool } from "@/lib/engine";
 import { t, tc } from "@/lib/i18n";
@@ -69,7 +69,7 @@ export function ToolDialog({ name, doc, onClose }: { name: DialogName; doc: Open
 
 function PrintDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
   const { task, inform } = useDocs();
-  const printers = useToolData<{ printers: { name: string; default: boolean; two_sided: boolean }[] }>(doc.id, 0, "printers", {});
+  const printers = useToolData<{ printers: { name: string; default: boolean; two_sided: boolean }[] }>(0, 0, "printers", {});
   const [printer, setPrinter] = useState("");
   const [range, setRange] = useState<"all" | "current" | "custom">("all");
   const [pages, setPages] = useState("");
@@ -195,11 +195,6 @@ function ProtectDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) 
       onClose={onClose}
       footer={
         <>
-          {info?.security.protected && (
-            <Button className="mr-auto text-danger" onClick={() => void remove()}>
-              {t("Sicherheit entfernen")}
-            </Button>
-          )}
           <Button onClick={onClose}>{t("Abbrechen")}</Button>
           <Button variant="primary" disabled={!ready} onClick={() => void apply()}>
             {t("Schützen und speichern…")}
@@ -208,6 +203,15 @@ function ProtectDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) 
       }
     >
       <div className="flex flex-col gap-3">
+        {info?.security.protected && (
+          <div className="flex items-center gap-3 rounded-md bg-brand-soft px-3 py-2.5 text-sm">
+            <Lock size={16} className="shrink-0 text-brand" />
+            <span className="flex-1">{t("Dieses PDF ist geschützt. Du kannst das Passwort und alle Einschränkungen entfernen; gespeichert wird als neue Datei.")}</span>
+            <Button className="shrink-0 text-danger" onClick={() => void remove()}>
+              <LockOpen size={15} /> {t("Passwort entfernen…")}
+            </Button>
+          </div>
+        )}
         <p className="text-sm text-muted">{t("Verschlüsselt mit AES-256. Gespeichert wird als neue Datei, damit das Original erhalten bleibt.")}</p>
         <Row label={t("Passwort zum Öffnen")} hint={t("Leer lassen, wenn jeder das PDF öffnen darf.")}>
           <input type="password" className={input} value={openPw} onChange={(e) => setOpenPw(e.target.value)} autoComplete="new-password" />
@@ -303,13 +307,15 @@ const LANGUAGE_NAMES: Record<string, string> = { de: "Deutsch", en: "Englisch", 
 
 function OcrDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
   const { edit, inform } = useDocs();
-  const status = useToolData<OcrStatus>(doc.id, 0, "ocr_status", {});
+  const status = useToolData<OcrStatus>(0, 0, "ocr_status", {});
   const tesseract = status?.engines.some((e) => e.id === "tesseract" && e.available) ?? false;
   const codes = (status?.languages ?? []).map((l) => l.code);
   const [language, setLanguage] = useState("");
   const [range, setRange] = useState<"all" | "current">("all");
   const [deskew, setDeskew] = useState(true);
   const [rotate, setRotate] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [nothing, setNothing] = useState(false);
   useEffect(() => {
     if (language || !codes.length) return;
     setLanguage(codes.includes("de") && codes.includes("en") ? "de+en" : codes.includes("de") ? "de" : (codes[0] ?? ""));
@@ -320,17 +326,23 @@ function OcrDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
     ...(status?.languages ?? []).map((l): [string, string] => [l.code, LANGUAGE_NAMES[l.code] ? t(LANGUAGE_NAMES[l.code] ?? l.name) : l.name]),
   ];
   const run = async () => {
-    const r = await edit<Record<string, unknown>>(doc.id, "ocr_recognize", {
+    setRunning(true);
+    setNothing(false);
+    const r = await edit<{ words?: number; pages?: { skipped?: string }[] }>(doc.id, "ocr_recognize", {
       language,
       deskew,
       auto_rotate: rotate,
       ...(tesseract ? { engine: "auto" } : {}),
       ...(range === "current" ? { pages: [doc.page] } : {}),
-    });
-    if (r) {
-      inform(t("Text wurde erkannt. Das PDF ist jetzt durchsuchbar und der Text lässt sich markieren."));
-      onClose();
+    }).finally(() => setRunning(false));
+    if (!r) return;
+    // Pages that already hold text are left alone: say so instead of reporting success.
+    if (!r.words && (r.pages ?? []).every((p) => p.skipped)) {
+      setNothing(true);
+      return;
     }
+    inform(t("Text wurde erkannt: {n} Wörter. Das PDF ist jetzt durchsuchbar und der Text lässt sich markieren.", { n: r.words ?? 0 }));
+    onClose();
   };
   return (
     <Modal
@@ -339,14 +351,19 @@ function OcrDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>{t("Abbrechen")}</Button>
-          <Button variant="primary" disabled={!status?.available || !language} onClick={() => void run()}>
-            {t("Text erkennen")}
+          <Button variant="primary" disabled={!status?.available || !language || running} onClick={() => void run()}>
+            {running && <Loader2 size={15} className="animate-spin" />} {running ? t("Erkenne Text …") : t("Text erkennen")}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted">{t("Macht eingescannte Seiten durchsuchbar: Der erkannte Text wird unsichtbar über das Bild gelegt, das Aussehen bleibt gleich.")}</p>
+        {nothing && (
+          <p className="rounded-md bg-brand-soft px-3 py-2 text-sm">
+            {t("Nichts zu tun: Diese Seiten enthalten schon echten Text, den du markieren und durchsuchen kannst. Die Texterkennung braucht es nur für eingescannte Seiten oder Fotos.")}
+          </p>
+        )}
         {status && !status.available && <p className="rounded-md bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-3 py-2 text-sm text-danger">{t("Die Texterkennung ist nicht installiert. Installiere xypdf neu.")}</p>}
         <Row label={t("Sprache")}>
           <Choice value={language} onChange={setLanguage} options={options.length ? options : [["", "…"]]} />
@@ -443,7 +460,7 @@ function ExportDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
 
 function SignDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
   const { task, open } = useDocs();
-  const ids = useToolData<{ ids: { id: string; certificate: { name: string; issuer: string; valid_to: string; self_signed: boolean } }[] }>(doc.id, 0, "sign_windows_ids", {});
+  const ids = useToolData<{ ids: { id: string; certificate: { name: string; issuer: string; valid_to: string; self_signed: boolean } }[] }>(0, 0, "sign_windows_ids", {});
   const [id, setId] = useState("");
   const [file, setFile] = useState<string | null>(null);
   const [password, setPassword] = useState("");

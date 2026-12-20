@@ -5,6 +5,8 @@ import { tool } from "./engine";
  * The result of a read-only engine tool for a document, read again whenever the document
  * changes (`revision`). `null` while loading or when `enabled` is false.
  */
+/** The result of a read-only tool, reloaded when `revision` changes. `doc` 0 calls a tool that takes
+ *  no document (printers, ocr_status, sign_windows_ids): they refuse a `doc` argument. */
 export function useToolData<T>(doc: number, revision: number, name: string, args: Record<string, unknown>, enabled = true): T | null {
   const [data, setData] = useState<T | null>(null);
   const key = JSON.stringify(args);
@@ -14,7 +16,7 @@ export function useToolData<T>(doc: number, revision: number, name: string, args
       return;
     }
     let alive = true;
-    tool<T>(name, { doc, ...JSON.parse(key) })
+    tool<T>(name, doc ? { doc, ...JSON.parse(key) } : JSON.parse(key))
       .then((d) => alive && setData(d))
       .catch(() => alive && setData(null));
     return () => {

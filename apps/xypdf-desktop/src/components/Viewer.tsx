@@ -42,7 +42,7 @@ import { Attachments } from "./Attachments";
 import { Bookmarks } from "./Bookmarks";
 import { Layers } from "./Layers";
 import { CommentLayer, type CommentStyle } from "./CommentLayer";
-import { CommentsPanel } from "./CommentsPanel";
+import { type Comment, CommentMarks, CommentsPanel, useCommentFocus } from "./CommentsPanel";
 import { EditLayer, type TextStyle } from "./EditLayer";
 import { FieldOutlines, FieldPanel } from "./FormDesign";
 import { type Markup, TextLayer } from "./TextLayer";
@@ -118,6 +118,19 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
 
   // Form fields, filled in place in every mode but Edit.
   const forms = useToolData<{ fields: FormField[] }>(doc.id, doc.revision, "form_fields", {}, doc.mode !== "edit");
+  // In comment mode every comment carries a number, on its page and in the list.
+  const commentData = useToolData<{ comments: Comment[] }>(doc.id, doc.revision, "comment_list", {}, doc.mode === "comment");
+  const comments = useMemo(() => commentData?.comments ?? [], [commentData]);
+  const commentsByPage = useMemo(() => {
+    const map = new Map<number, { c: Comment; n: number }[]>();
+    comments.forEach((c, i) => map.set(c.page, [...(map.get(c.page) ?? []), { c, n: i + 1 }]));
+    return map;
+  }, [comments]);
+  // A number clicked on the page opens the list, which then shows that comment.
+  const pickedFromPage = useCommentFocus((s) => s.scroll);
+  useEffect(() => {
+    if (pickedFromPage) setCommentsOpen(true);
+  }, [pickedFromPage]);
   const fieldsByPage = useMemo(() => {
     const map = new Map<number, ReturnType<typeof widgetsOn>>();
     for (const p of doc.pages) {
@@ -422,6 +435,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                     {(doc.mode === "comment" || doc.mode === "redact" || doc.mode === "form" || (doc.mode === "edit" && doc.tool === "add-link")) && (
                       <CommentLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} style={commentStyle} />
                     )}
+                    {doc.mode === "comment" && commentsByPage.has(p.page) && <CommentMarks doc={doc.id} comments={commentsByPage.get(p.page) ?? []} zoom={doc.zoom} />}
                     {doc.mode === "form" && fieldsByPage.has(p.page) && (
                       <FieldOutlines doc={doc.id} widgets={fieldsByPage.get(p.page) ?? []} zoom={doc.zoom} selected={selectedField} onSelect={setSelectedField} />
                     )}
@@ -455,7 +469,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
             ))}
           </div>
         </div>
-        {doc.mode === "comment" && commentsOpen && <CommentsPanel doc={doc} onClose={() => setCommentsOpen(false)} />}
+        {doc.mode === "comment" && commentsOpen && <CommentsPanel doc={doc} comments={comments} onClose={() => setCommentsOpen(false)} />}
         {doc.mode === "form" && selectedField && forms?.fields.find((f) => f.name === selectedField) && (
           <FieldPanel doc={doc} field={forms.fields.find((f) => f.name === selectedField) as FormField} onClose={() => setSelectedField(null)} />
         )}
