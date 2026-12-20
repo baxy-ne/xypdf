@@ -1,4 +1,25 @@
-import { ChevronLeft, ChevronRight, LayoutGrid, MoveHorizontal, PanelLeft, RotateCcw, RotateCw, Search, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FileDown,
+  FileText,
+  LayoutGrid,
+  Lock,
+  Minimize2,
+  MoveHorizontal,
+  PanelLeft,
+  Printer,
+  RotateCcw,
+  RotateCw,
+  ScanText,
+  Search,
+  ShieldCheck,
+  Wrench,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { showAllTools, showDialog } from "@/lib/ui";
 import { openSearch } from "@/lib/search";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type FormField, useToolData } from "@/lib/pageData";
@@ -7,6 +28,7 @@ import { type MarkKind, markArgs, type SavedMark, savedMark } from "@/lib/signat
 import { nextZoom, type OpenDoc, useDocs, ZOOM_MAX, ZOOM_MIN } from "@/lib/store";
 import { openContextMenu } from "./ContextMenu";
 import { DocActions } from "./DocActions";
+import { Bookmarks } from "./Bookmarks";
 import { CommentLayer, type CommentStyle } from "./CommentLayer";
 import { CommentsPanel } from "./CommentsPanel";
 import { EditLayer, type TextStyle } from "./EditLayer";
@@ -17,7 +39,7 @@ import { ModeBar, ModeTools } from "./ModeBar";
 import { PageView } from "./PageView";
 import { SearchBar, SearchHits } from "./SearchBar";
 import { SignatureDialog } from "./SignatureDialog";
-import { cn, IconButton } from "./ui";
+import { Button, cn, IconButton } from "./ui";
 
 const STYLE_KEY = "xypdf.textStyle";
 const FILL_SIZE_KEY = "xypdf.fillFontSize";
@@ -53,6 +75,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [thumbScroller, setThumbScroller] = useState<HTMLDivElement | null>(null);
   const [sidebar, setSidebar] = useState(true);
+  const [sideTab, setSideTab] = useState<"pages" | "bookmarks">("pages");
   const [pageInput, setPageInput] = useState(String(doc.page));
   const visibility = useRef(new Map<number, number>());
   const current = useRef(doc.page);
@@ -226,6 +249,30 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
         <IconButton label="Suchen (Strg F)" onClick={() => openSearch(doc.id)}>
           <Search size={18} />
         </IconButton>
+        <IconButton label="Drucken (Strg P)" onClick={() => showDialog("print")}>
+          <Printer size={18} />
+        </IconButton>
+        <Button
+          variant="ghost"
+          className="h-8 px-2.5"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            openContextMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => {}, stopPropagation: () => {} }, [
+              { label: "Drucken …", icon: Printer, onSelect: () => showDialog("print") },
+              { label: "Exportieren (Word, Bilder …)", icon: FileDown, onSelect: () => showDialog("export") },
+              { label: "Dateigröße verkleinern …", icon: Minimize2, onSelect: () => showDialog("compress") },
+              { label: "Text erkennen (OCR) …", icon: ScanText, onSelect: () => showDialog("ocr") },
+              "separator",
+              { label: "Mit Passwort schützen …", icon: Lock, onSelect: () => showDialog("protect") },
+              { label: "Digital signieren …", icon: ShieldCheck, onSelect: () => showDialog("sign") },
+              "separator",
+              { label: "Dokumenteigenschaften …", icon: FileText, onSelect: () => showDialog("properties") },
+              { label: "Alle Werkzeuge …", icon: Wrench, onSelect: () => showAllTools() },
+            ]);
+          }}
+        >
+          <Wrench size={16} /> Werkzeuge <ChevronDown size={14} />
+        </Button>
         <div className="flex-1" />
         <ModeBar doc={doc} />
       </div>
@@ -246,7 +293,30 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
 
       <div className="flex min-h-0 flex-1">
         {sidebar && (
-          <div ref={setThumbScroller} className="w-[180px] shrink-0 overflow-y-auto border-r border-line bg-panel py-4">
+          <div className={cn("flex shrink-0 flex-col border-r border-line bg-panel", sideTab === "pages" ? "w-[180px]" : "w-[260px]")}>
+            <div className="flex shrink-0 gap-1 border-b border-line p-1.5">
+              {(
+                [
+                  ["pages", "Seiten"],
+                  ["bookmarks", "Lesezeichen"],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setSideTab(tab)}
+                  className={cn("flex-1 rounded-md py-1 text-xs", sideTab === tab ? "bg-surface font-medium text-brand shadow-sm" : "text-muted hover:text-ink")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {sideTab === "bookmarks" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto py-2">
+                <Bookmarks doc={doc} />
+              </div>
+            ) : (
+          <div ref={setThumbScroller} className="min-h-0 flex-1 overflow-y-auto py-4">
             <div className="flex flex-col items-center gap-4">
               {doc.pages.map((p) => (
                 <button
@@ -272,6 +342,8 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                 </button>
               ))}
             </div>
+          </div>
+            )}
           </div>
         )}
 
@@ -311,7 +383,21 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                     {(doc.mode === "read" || (doc.mode === "comment" && markup)) && (
                       <TextLayer doc={doc.id} revision={doc.revision} page={p.page} zoom={doc.zoom} near={near} markup={markup} color={markup === "highlight" ? commentStyle.color : undefined} />
                     )}
-                    {doc.mode === "comment" && <CommentLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} style={commentStyle} />}
+                    {(doc.mode === "comment" || doc.mode === "redact") && <CommentLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} style={commentStyle} />}
+                    {doc.mode === "redact" && doc.tool === "redact-text" && (
+                      <TextLayer
+                        doc={doc.id}
+                        revision={doc.revision}
+                        page={p.page}
+                        zoom={doc.zoom}
+                        near={near}
+                        onMarked={(rects) => {
+                          void (async () => {
+                            for (const rect of rects) await edit(doc.id, "redact_mark", { page: p.page, rect, ...authorArgs() });
+                          })();
+                        }}
+                      />
+                    )}
                     {doc.mode === "fill" && <FillLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} fontSize={fillSize} placeMark={placeMark} />}
                     {/* Fields above the Fill & Sign layer: a click in a field always fills the field. */}
                     {doc.mode !== "edit" && fieldsByPage.has(p.page) && (

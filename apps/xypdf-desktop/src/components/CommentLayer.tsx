@@ -21,7 +21,7 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
   const [draft, setDraft] = useState<Draft | null>(null);
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
-  const drawing = ["comment-rect", "comment-oval", "comment-line", "comment-arrow", "comment-textbox", "comment-ink"].includes(tool);
+  const drawing = ["comment-rect", "comment-oval", "comment-line", "comment-arrow", "comment-textbox", "comment-ink", "redact-area"].includes(tool);
   const clicking = ["comment-note", "comment-stamp"].includes(tool);
   if (!drawing && !clicking) return null;
 
@@ -88,7 +88,8 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
         }
         const rect = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)].map((v) => Math.round(v * 100) / 100) as [number, number, number, number];
         setDraft(null);
-        if (tool === "comment-rect") void add({ type: "rectangle", rect, width: style.width });
+        if (tool === "redact-area") void edit(doc, "redact_mark", { page, rect, ...authorArgs() });
+        else if (tool === "comment-rect") void add({ type: "rectangle", rect, width: style.width });
         else if (tool === "comment-oval") void add({ type: "oval", rect, width: style.width });
         else if (tool === "comment-line") void add({ type: "line", from: round(d.from), to: round(d.to), width: style.width });
         else if (tool === "comment-arrow") void add({ type: "arrow", from: round(d.from), to: round(d.to), width: style.width });
@@ -116,8 +117,8 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
               width={Math.abs(draft.to[0] - draft.from[0]) * zoom}
               height={Math.abs(draft.to[1] - draft.from[1]) * zoom}
               fill="none"
-              stroke={style.color}
-              strokeWidth={style.width * zoom}
+              stroke={tool === "redact-area" ? "#D1242F" : style.color}
+              strokeWidth={tool === "redact-area" ? 2 : style.width * zoom}
               strokeDasharray={tool === "comment-textbox" ? "4 3" : undefined}
             />
           ))}

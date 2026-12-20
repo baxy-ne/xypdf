@@ -1,6 +1,12 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   ArrowUpRight,
+  BrushCleaning,
+  Eraser,
+  EyeOff,
+  ScanLine,
+  SquareDashed,
+  TextSelect,
   Bold,
   Highlighter,
   MessageSquare,
@@ -34,11 +40,13 @@ import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { forgetMark, type MarkKind, savedMark } from "@/lib/signature";
 import { type Mode, type OpenDoc, type Tool, useDocs } from "@/lib/store";
+import { ask } from "@/lib/dialogs";
 import type { CommentStyle } from "./CommentLayer";
+import { RedactSearch } from "./RedactSearch";
 import type { TextStyle } from "./EditLayer";
 import { Button, cn } from "./ui";
 
-const DEFAULT_TOOL: Record<Mode, Tool> = { read: "select", organize: "select", fill: "select", edit: "edit-text", comment: "comment-highlight" };
+const DEFAULT_TOOL: Record<Mode, Tool> = { read: "select", organize: "select", fill: "select", edit: "edit-text", comment: "comment-highlight", redact: "redact-text" };
 
 /** The document's modes: view, fill & sign, edit, organize pages. */
 export function ModeBar({ doc }: { doc: OpenDoc }) {
@@ -48,6 +56,7 @@ export function ModeBar({ doc }: { doc: OpenDoc }) {
     ["comment", "Kommentieren", MessageSquare],
     ["fill", "Ausfüllen & Unterschreiben", PenLine],
     ["edit", "Bearbeiten", Pencil],
+    ["redact", "Schwärzen", EyeOff],
     ["organize", "Seiten organisieren", LayoutGrid],
   ];
   return (
@@ -108,6 +117,7 @@ export function ModeTools({
 }) {
   const { update, edit, inform } = useDocs();
   const [, refresh] = useState(0);
+  const [redactSearch, setRedactSearch] = useState(false);
   const setTool = (tool: Tool) => update(doc.id, { tool });
   const row = "flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-panel px-2 py-1";
 
@@ -175,6 +185,52 @@ export function ModeTools({
           )}
         </span>
         <span className="ml-3 hidden text-xs text-muted xl:inline">{doc.tool === "select" ? "Klicke in die blauen Formularfelder, um sie auszufüllen." : "Klicke auf eine freie Stelle, um das Element zu setzen. In Formularfelder klickst du einfach hinein."}</span>
+      </div>
+    );
+  }
+
+  if (doc.mode === "redact") {
+    const apply = async () => {
+      const choice = await ask({
+        title: "Schwärzung anwenden?",
+        message:
+          "Alles unter den roten Markierungen (Text, Bilder, Grafiken, Kommentare, Formularfelder) wird endgültig entfernt und durch schwarze Kästen ersetzt. Das lässt sich nach dem Speichern nicht rückgängig machen. Speichere das Ergebnis am besten als neue Datei.",
+        buttons: [
+          { id: "cancel", label: "Abbrechen" },
+          { id: "apply", label: "Endgültig schwärzen", primary: true, danger: true },
+        ],
+      });
+      if (choice !== "apply") return;
+      if (await edit(doc.id, "redact_apply", {})) inform("Geschwärzt. Speichere jetzt mit „Speichern unter…“, damit das Original erhalten bleibt.");
+    };
+    return (
+      <div className={row}>
+        <ToolButton active={doc.tool === "redact-text"} label="Text markieren" icon={TextSelect} onClick={() => setTool("redact-text")} />
+        <ToolButton active={doc.tool === "redact-area"} label="Bereich markieren" icon={SquareDashed} onClick={() => setTool("redact-area")} />
+        <Button variant="ghost" className="h-8 px-2.5" onClick={() => setRedactSearch(true)}>
+          <ScanLine size={16} /> Suchen und schwärzen…
+        </Button>
+        <Button variant="ghost" className="h-8 px-2.5" onClick={() => void edit(doc.id, "redact_mark", { page: doc.page, whole_pages: true })}>
+          <SquareDashed size={16} /> Ganze Seite {doc.page}
+        </Button>
+        <Button variant="ghost" className="h-8 px-2.5" onClick={() => void edit(doc.id, "redact_clear", {})}>
+          <Eraser size={16} /> Markierungen entfernen
+        </Button>
+        <div className="mx-1 h-5 w-px bg-line" />
+        <Button variant="primary" className="h-8 px-3" onClick={() => void apply()}>
+          <EyeOff size={16} /> Schwärzung anwenden
+        </Button>
+        <Button
+          variant="ghost"
+          className="h-8 px-2.5"
+          title="Entfernt Metadaten, versteckte Ebenen, Anhänge, Skripte und anderes Unsichtbare"
+          onClick={() => void edit(doc.id, "doc_remove_hidden", {}).then((r) => r && inform("Ausgeblendete Informationen wurden entfernt."))}
+        >
+          <BrushCleaning size={16} /> Versteckte Daten entfernen
+        </Button>
+        <div className="flex-1" />
+        <span className="hidden text-xs text-muted xl:inline">Markiere, was weg soll. Erst „Schwärzung anwenden“ entfernt es endgültig.</span>
+        {redactSearch && <RedactSearch doc={doc} onClose={() => setRedactSearch(false)} />}
       </div>
     );
   }

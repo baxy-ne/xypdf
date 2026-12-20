@@ -1,9 +1,9 @@
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { create } from "zustand";
-import { ask } from "./dialogs";
+import { ask, askText } from "./dialogs";
 import { closeDocument, type DocInfo, type DocSummary, errorText, openDocument, type PageInfo, tool } from "./engine";
 
-export type Mode = "read" | "organize" | "fill" | "edit" | "comment";
+export type Mode = "read" | "organize" | "fill" | "edit" | "comment" | "redact";
 
 /** Tools of the Fill & Sign and Edit modes. */
 export type Tool =
@@ -28,7 +28,9 @@ export type Tool =
   | "comment-line"
   | "comment-arrow"
   | "comment-ink"
-  | "comment-stamp";
+  | "comment-stamp"
+  | "redact-text"
+  | "redact-area";
 
 export type OpenDoc = {
   id: number;
@@ -127,6 +129,31 @@ function summaryFields(d: DocSummary) {
   return { id: d.doc, name: d.name, path: d.path ? displayPath(d.path) : null, dirty: d.dirty, canUndo: d.undo, canRedo: d.redo };
 }
 
+/** Opens a file, asking for its password when it has one (again after a wrong one). */
+async function openWithPassword(path: string): Promise<DocInfo> {
+  let password: string | undefined;
+  let error: string | undefined;
+  for (;;) {
+    try {
+      return await openDocument(path, password);
+    } catch (e) {
+      const text = errorText(e);
+      if (!/protected by a password|password is incorrect/i.test(text)) throw e;
+      if (password !== undefined) error = "Das Passwort ist falsch. Bitte noch einmal versuchen.";
+      const answer = await askText({
+        title: "Passwort erforderlich",
+        message: `„${fileName(path)}“ ist mit einem Passwort geschützt.`,
+        ok: "Öffnen",
+        password: true,
+        placeholder: "Passwort",
+        error,
+      });
+      if (answer === null) throw new Error("Öffnen abgebrochen");
+      password = answer;
+    }
+  }
+}
+
 export function fileName(path: string) {
   return path.split(/[\\/]/).pop() ?? path;
 }
@@ -216,11 +243,12 @@ export const useDocs = create<State>()((set, get) => {
         }
         await task(async () => {
           try {
-            const doc = fromInfo(await openDocument(path));
+            const doc = fromInfo(await openWithPassword(path));
             leave();
             set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, recent: remember(s.recent, path) }));
           } catch (e) {
-            throw new Error(`„${fileName(path)}" konnte nicht geöffnet werden: ${errorText(e)}`);
+            if (errorText(e) === "Öffnen abgebrochen") return;
+            throw new Error(`„${fileName(path)}“ konnte nicht geöffnet werden: ${errorText(e)}`);
           }
         });
       }
@@ -232,7 +260,7 @@ export const useDocs = create<State>()((set, get) => {
       if (doc.dirty) {
         const choice = await ask({
           title: "Änderungen speichern?",
-          message: `„${doc.name}" wurde geändert. Sollen die Änderungen gespeichert werden?`,
+          message: `„${doc.name}“ wurde geändert. Sollen die Änderungen gespeichert werden?`,
           buttons: [
             { id: "save", label: "Speichern", primary: true },
             { id: "discard", label: "Nicht speichern" },

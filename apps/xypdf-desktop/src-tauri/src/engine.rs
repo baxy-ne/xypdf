@@ -51,12 +51,12 @@ pub async fn tool(engine: State<'_, Engine>, name: String, args: Value) -> Resul
     .await
 }
 
-/// The tool table: names, titles, descriptions and JSON Schemas.
+/// The tool table: names, titles, descriptions, flags and argument JSON Schemas.
 #[tauri::command]
 pub fn tools() -> Vec<Value> {
     xypdf_automation::tools()
         .iter()
-        .map(|t| json!({ "name": t.name, "title": t.title, "description": t.description, "readOnly": t.read_only }))
+        .map(|t| json!({ "name": t.name, "title": t.title, "description": t.description, "readOnly": t.read_only, "destructive": t.destructive, "schema": t.input_schema }))
         .collect()
 }
 

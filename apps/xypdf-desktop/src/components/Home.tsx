@@ -1,4 +1,7 @@
-import { Clock, Combine, FileText, FolderOpen } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { Clock, Combine, EyeOff, FileDown, FileText, FolderOpen, LayoutGrid, Lock, MessageSquare, Minimize2, PenLine, Pencil, ScanText, Wrench } from "lucide-react";
+import type { DialogName } from "./ToolDialogs";
+import type { Mode } from "@/lib/store";
 import { useDocs } from "@/lib/store";
 import { Button, Logo } from "./ui";
 
@@ -12,7 +15,23 @@ function folder(path: string) {
   return parts.join("\\");
 }
 
-export function Home({ onOpen, onCombine }: { onOpen: () => void; onCombine: () => void }) {
+export type HomeAction = { mode: Mode } | { dialog: DialogName } | { combine: true } | { allTools: true };
+
+const TILES: [string, string, LucideIcon, HomeAction, string][] = [
+  ["Bearbeiten", "Text und Bilder ändern", Pencil, { mode: "edit" }, "#0B5FCC"],
+  ["Ausfüllen & Unterschreiben", "Formulare ausfüllen, unterschreiben", PenLine, { mode: "fill" }, "#7C3AED"],
+  ["Kommentieren", "Markieren, Notizen, Stempel", MessageSquare, { mode: "comment" }, "#D97706"],
+  ["Seiten organisieren", "Drehen, löschen, sortieren", LayoutGrid, { mode: "organize" }, "#059669"],
+  ["Zusammenfügen", "Mehrere Dateien zu einem PDF", Combine, { combine: true }, "#0891B2"],
+  ["Exportieren", "In Word, Bilder, Text", FileDown, { dialog: "export" }, "#2563EB"],
+  ["Schwärzen", "Inhalte endgültig entfernen", EyeOff, { mode: "redact" }, "#DC2626"],
+  ["Schützen", "Mit Passwort verschlüsseln", Lock, { dialog: "protect" }, "#4B5563"],
+  ["Verkleinern", "Dateigröße reduzieren", Minimize2, { dialog: "compress" }, "#16A34A"],
+  ["Text erkennen", "Scans durchsuchbar machen (OCR)", ScanText, { dialog: "ocr" }, "#9333EA"],
+  ["Alle Werkzeuge", "Über 200 Funktionen", Wrench, { allTools: true }, "#334155"],
+];
+
+export function Home({ onOpen, onCombine, onTool }: { onOpen: () => void; onCombine: () => void; onTool: (action: HomeAction) => void }) {
   const recent = useDocs((s) => s.recent);
   const open = useDocs((s) => s.open);
   return (
@@ -40,6 +59,28 @@ export function Home({ onOpen, onCombine }: { onOpen: () => void; onCombine: () 
             <Combine size={16} /> Dateien zusammenfügen
           </Button>
         </div>
+
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-muted">Werkzeuge</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            {TILES.map(([title, hint, Icon, action, color]) => (
+              <button
+                key={title}
+                type="button"
+                onClick={() => onTool(action)}
+                className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: color }}>
+                  <Icon size={18} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{title}</span>
+                  <span className="block text-xs text-muted">{hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {recent.length > 0 && (
           <section>

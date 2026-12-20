@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { answer, useDialog } from "@/lib/dialogs";
 import { Button, cn, IconButton } from "./ui";
 
@@ -41,7 +41,10 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 /** Shows the question of `ask()`. */
 export function DialogHost() {
   const request = useDialog((s) => s.request);
+  const [text, setText] = useState("");
+  useEffect(() => setText(""), [request]);
   if (!request) return null;
+  const primary = request.buttons.find((b) => b.primary);
   return (
     <Modal
       title={request.title}
@@ -51,14 +54,28 @@ export function DialogHost() {
           key={b.id}
           variant={b.primary ? "primary" : "secondary"}
           className={cn(b.danger && "text-danger")}
-          autoFocus={b.primary}
-          onClick={() => answer(b.id)}
+          autoFocus={b.primary && !request.input}
+          onClick={() => answer(b.id, text)}
         >
           {b.label}
         </Button>
       ))}
     >
       <p className="text-sm leading-relaxed">{request.message}</p>
+      {request.input && (
+        <>
+          <input
+            autoFocus
+            type={request.input.password ? "password" : "text"}
+            value={text}
+            placeholder={request.input.placeholder}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && primary && answer(primary.id, text)}
+            className="mt-3 h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand"
+          />
+          {request.input.error && <p className="mt-2 text-sm text-danger">{request.input.error}</p>}
+        </>
+      )}
     </Modal>
   );
 }

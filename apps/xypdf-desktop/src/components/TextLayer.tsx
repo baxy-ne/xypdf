@@ -19,7 +19,26 @@ export async function copySelection() {
  * markup (highlight, underline, strike out) on the selection. With `markup` set, releasing
  * the mouse marks the selection at once, as a highlighter does.
  */
-export function TextLayer({ doc, revision, page, zoom, near, markup, color }: { doc: number; revision: number; page: number; zoom: number; near: boolean; markup?: Markup | null; color?: string }) {
+export function TextLayer({
+  doc,
+  revision,
+  page,
+  zoom,
+  near,
+  markup,
+  color,
+  onMarked,
+}: {
+  doc: number;
+  revision: number;
+  page: number;
+  zoom: number;
+  near: boolean;
+  markup?: Markup | null;
+  color?: string;
+  /** Instead of markup: what to do with the selected lines (one rectangle each), as releasing the mouse ends a selection. */
+  onMarked?: (rects: [number, number, number, number][]) => void;
+}) {
   const edit = useDocs((s) => s.edit);
   const [glyphs, setGlyphs] = useState<PageGlyphs | null>(null);
   const selection = useSelection((s) => (s.selection?.doc === doc && s.selection.page === page ? s.selection : null));
@@ -79,7 +98,11 @@ export function TextLayer({ doc, revision, page, zoom, near, markup, color }: { 
         const s = useSelection.getState().selection;
         // A click without dragging selects nothing.
         if (s && s.anchor === s.focus) clearSelection();
-        else if (markup) mark(markup);
+        else if (onMarked && s) {
+          const rects = lineRects(s.glyphs, s.anchor, s.focus);
+          clearSelection();
+          onMarked(rects);
+        } else if (markup) mark(markup);
       }}
       onContextMenu={(e) => {
         if (!selection) return;

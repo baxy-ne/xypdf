@@ -58,7 +58,7 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
           </>
         }
       >
-        <p className="text-sm">„{doc.name}" wurde in {done.length || "mehrere"} Dateien aufgeteilt.</p>
+        <p className="text-sm">„{doc.name}“ wurde in {done.length || "mehrere"} Dateien aufgeteilt.</p>
         {done.length > 0 && (
           <ul className="mt-3 max-h-48 overflow-y-auto rounded-md border border-line text-sm">
             {done.map((f) => (
@@ -124,7 +124,7 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
             <FolderOpen size={15} /> Ändern
           </Button>
         </div>
-        <p className="text-xs text-muted">Die Dateien heißen „{doc.name.replace(/\.pdf$/i, "")}-part1.pdf", „…-part2.pdf" usw.</p>
+        <p className="text-xs text-muted">Die Dateien heißen „{doc.name.replace(/\.pdf$/i, "")}-part1.pdf“, „…-part2.pdf“ usw.</p>
       </div>
     </Modal>
   );

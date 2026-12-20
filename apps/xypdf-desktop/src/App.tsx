@@ -2,11 +2,14 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { Combine, FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, X } from "lucide-react";
+import { Combine, FileText, FolderOpen, Home as HomeIcon, Loader2, Settings as SettingsIcon, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { AllTools } from "./components/AllTools";
+import { ToolDialog } from "./components/ToolDialogs";
+import { closeDialog, showAllTools, showDialog, useUi } from "./lib/ui";
 import { CombineDialog } from "./components/CombineDialog";
 import { ContextMenuHost } from "./components/ContextMenu";
-import { Home } from "./components/Home";
+import { Home, type HomeAction } from "./components/Home";
 import { DialogHost } from "./components/Modal";
 import { Organizer } from "./components/Organizer";
 import { Settings } from "./components/Settings";
@@ -30,6 +33,20 @@ export function App() {
   const [settings, setSettings] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [combining, setCombining] = useState<string[] | null>(null);
+  const { dialog, allTools } = useUi();
+
+  /** A start-screen tool: pick the file first when it needs one, then go to its mode or dialog. */
+  const runHomeAction = async (action: HomeAction) => {
+    if ("combine" in action) return setCombining([]);
+    if ("allTools" in action) return showAllTools();
+    const picked = await openDialog({ multiple: false, filters: [{ name: "PDF-Dokumente", extensions: ["pdf"] }] });
+    if (typeof picked !== "string") return;
+    await open([picked]);
+    const id = useDocs.getState().activeId;
+    if (id === null) return;
+    if ("mode" in action) useDocs.getState().update(id, { mode: action.mode, tool: action.mode === "comment" ? "comment-highlight" : action.mode === "edit" ? "edit-text" : action.mode === "redact" ? "redact-text" : "select" });
+    else showDialog(action.dialog);
+  };
 
   const pickFiles = useCallback(async () => {
     const picked = await openDialog({ multiple: true, directory: false, filters: [{ name: "PDF-Dokumente", extensions: ["pdf"] }] });
@@ -116,7 +133,7 @@ export function App() {
         title: "Ungespeicherte Änderungen",
         message:
           dirty.length === 1
-            ? `„${dirty[0]?.name}" hat ungespeicherte Änderungen. Trotzdem beenden?`
+            ? `„${dirty[0]?.name}“ hat ungespeicherte Änderungen. Trotzdem beenden?`
             : `${dirty.length} Dokumente haben ungespeicherte Änderungen. Trotzdem beenden?`,
         buttons: [
           { id: "quit", label: "Beenden ohne Speichern", danger: true },
@@ -135,6 +152,7 @@ export function App() {
       if (key === "c" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && selectedText()) {
         void navigator.clipboard.writeText(selectedText());
       } else if (key === "f" && activeId !== null) openSearch(activeId);
+      else if (key === "p" && activeId !== null) showDialog("print");
       else if (key === "o") void pickFiles();
       else if (key === "s" && activeId !== null) void save(activeId, e.shiftKey);
       else if (key === "z" && activeId !== null && !(e.target instanceof HTMLInputElement)) void edit(activeId, e.shiftKey ? "edit_redo" : "edit_undo");
@@ -200,6 +218,9 @@ export function App() {
           <button type="button" onClick={() => setCombining([])} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
             <Combine size={15} /> Zusammenfügen
           </button>
+          <button type="button" onClick={() => showAllTools()} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
+            <Wrench size={15} /> Alle Werkzeuge
+          </button>
         </div>
         {busy > 0 && <Loader2 size={16} className="my-auto mr-2 animate-spin text-brand" aria-label="Arbeitet …" />}
         <IconButton label="Einstellungen" className="my-auto" onClick={() => setSettings(true)}>
@@ -229,7 +250,7 @@ export function App() {
           <Viewer key={active.id} doc={active} />
         )
       ) : (
-        <Home onOpen={() => void pickFiles()} onCombine={() => setCombining([])} />
+        <Home onOpen={() => void pickFiles()} onCombine={() => setCombining([])} onTool={(action) => void runHomeAction(action)} />
       )}
 
       {dragging && (
@@ -240,6 +261,8 @@ export function App() {
       <UpdateCard />
       {settings && <Settings onClose={() => setSettings(false)} />}
       {combining && <CombineDialog initial={combining} onClose={() => setCombining(null)} />}
+      {allTools && <AllTools doc={active} onClose={() => showAllTools(false)} />}
+      {dialog && active && <ToolDialog name={dialog} doc={active} onClose={closeDialog} />}
       <DialogHost />
       <ContextMenuHost />
     </div>
