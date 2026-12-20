@@ -57,8 +57,8 @@ export function CombineDialog({ initial, onClose }: { initial: string[]; onClose
       }
     >
       <p className="mb-3 text-sm text-muted">
-        Die Dateien werden in dieser Reihenfolge zu einem PDF zusammengefügt. Bilder, Textdateien und Office-Dokumente werden dabei in PDF
-        umgewandelt (Office benötigt ein installiertes LibreOffice).
+        Die Dateien werden in dieser Reihenfolge zu einem PDF zusammengefügt. Bilder und Textdateien werden dabei in PDF umgewandelt,
+        Word-, Excel- und PowerPoint-Dateien mit deinem installierten Microsoft Office (oder LibreOffice).
       </p>
       {files.length > 0 ? (
         <ul className="mb-3 overflow-hidden rounded-lg border border-line">
