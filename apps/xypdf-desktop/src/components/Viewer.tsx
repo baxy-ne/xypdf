@@ -1,6 +1,9 @@
 import {
+  BookOpen,
   Bookmark,
   ChevronDown,
+  Keyboard,
+  Maximize,
   Files,
   Layers as LayersIcon,
   Paperclip,
@@ -91,6 +94,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   const current = useRef(doc.page);
   current.current = doc.page;
   const widest = Math.max(1, ...doc.pages.map((p) => p.width));
+  const tallest = Math.max(1, ...doc.pages.map((p) => p.height));
   const [textStyle, setTextStyleState] = useState(loadStyle);
   const setTextStyle = (next: TextStyle) => {
     setTextStyleState(next);
@@ -134,15 +138,18 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   useLayoutEffect(() => {
     if (!scroller || !doc.fitWidth) return;
     const fit = () => {
-      const available = scroller.clientWidth - 2 * PAD;
-      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, available / widest));
+      const columns = doc.spread ? 2 : 1;
+      const available = (scroller.clientWidth - 2 * PAD - (columns - 1) * PAGE_GAP) / columns;
+      const byWidth = available / widest;
+      const byPage = Math.min(byWidth, (scroller.clientHeight - 2 * PAD) / tallest);
+      const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, doc.fitPage ? byPage : byWidth));
       if (Math.abs(zoom - doc.zoom) > 0.001) update(doc.id, { zoom });
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [scroller, doc.fitWidth, doc.id, doc.zoom, widest, update]);
+  }, [scroller, doc.fitWidth, doc.fitPage, doc.spread, doc.id, doc.zoom, widest, tallest, update]);
 
   // Navigation asked for a page: bring it into view.
   useEffect(() => {
@@ -173,7 +180,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   );
 
   const zoomBy = useCallback(
-    (direction: 1 | -1) => update(doc.id, { zoom: nextZoom(doc.zoom, direction), fitWidth: false }),
+    (direction: 1 | -1) => update(doc.id, { zoom: nextZoom(doc.zoom, direction), fitWidth: false, fitPage: false }),
     [doc.id, doc.zoom, update],
   );
   const goTo = useCallback(
@@ -199,7 +206,8 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
       if (e.target instanceof HTMLInputElement) return;
       if (e.ctrlKey && (e.key === "+" || e.key === "=")) zoomBy(1);
       else if (e.ctrlKey && e.key === "-") zoomBy(-1);
-      else if (e.ctrlKey && e.key === "0") update(doc.id, { fitWidth: true });
+      else if (e.ctrlKey && e.key === "0") update(doc.id, { fitWidth: true, fitPage: false });
+      else if (e.ctrlKey && e.key === "9") update(doc.id, { fitWidth: true, fitPage: true });
       else if (e.key === "Home" && e.ctrlKey) goTo(1);
       else if (e.key === "End" && e.ctrlKey) goTo(doc.pages.length);
       else return;
@@ -249,10 +257,16 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
         </IconButton>
         <IconButton
           label="An Breite anpassen (Strg 0)"
-          className={cn(doc.fitWidth && "bg-brand-soft text-brand")}
-          onClick={() => update(doc.id, { fitWidth: true })}
+          className={cn(doc.fitWidth && !doc.fitPage && "bg-brand-soft text-brand")}
+          onClick={() => update(doc.id, { fitWidth: true, fitPage: false })}
         >
           <MoveHorizontal size={18} />
+        </IconButton>
+        <IconButton label="Ganze Seite (Strg 9)" className={cn(doc.fitPage && "bg-brand-soft text-brand")} onClick={() => update(doc.id, { fitWidth: true, fitPage: true })}>
+          <Maximize size={18} />
+        </IconButton>
+        <IconButton label={doc.spread ? "Eine Seite" : "Zwei Seiten nebeneinander"} className={cn(doc.spread && "bg-brand-soft text-brand")} onClick={() => update(doc.id, { spread: !doc.spread })}>
+          <BookOpen size={18} />
         </IconButton>
         <IconButton label="Seite drehen" onClick={() => void edit(doc.id, "page_rotate", { pages: [doc.page], degrees: 90 })}>
           <RotateCw size={18} />
@@ -281,6 +295,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
               "separator",
               { label: "Dokumenteigenschaften …", icon: FileText, onSelect: () => showDialog("properties") },
               { label: "Alle Werkzeuge …", icon: Wrench, onSelect: () => showAllTools() },
+              { label: "Tastenkürzel (F1)", icon: Keyboard, onSelect: () => showDialog("shortcuts") },
             ]);
           }}
         >
@@ -380,7 +395,10 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
             ]);
           }}
         >
-          <div className="flex min-w-fit flex-col items-center" style={{ padding: PAD, gap: PAGE_GAP }}>
+          <div
+            className={cn("min-w-fit", doc.spread ? "mx-auto grid w-fit grid-cols-2 items-start justify-items-center" : "flex flex-col items-center")}
+            style={{ padding: PAD, gap: PAGE_GAP }}
+          >
             {doc.pages.map((p) => (
               <PageView
                 key={p.page}

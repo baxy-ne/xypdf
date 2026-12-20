@@ -59,6 +59,10 @@ export type OpenDoc = {
   zoom: number;
   /** Fit the page width to the window; manual zoom turns it off. */
   fitWidth: boolean;
+  /** Fit the whole page into the window (instead of its width). */
+  fitPage: boolean;
+  /** One column of pages, or two side by side. */
+  spread: boolean;
   /** The 1-based page most in view. */
   page: number;
   /** A page the view should scroll to, set by navigation and cleared once done. */
@@ -124,6 +128,8 @@ function fromInfo(info: DocInfo): OpenDoc {
     selection: [],
     zoom: 1,
     fitWidth: true,
+    fitPage: false,
+    spread: false,
     page: 1,
     scrollTo: null,
   };

@@ -8,7 +8,7 @@ import { displayPath, type OpenDoc, useDocs } from "@/lib/store";
 import { Modal } from "./Modal";
 import { Button, cn } from "./ui";
 
-export type DialogName = "print" | "protect" | "compress" | "ocr" | "export" | "sign" | "properties" | "design" | "compare";
+export type DialogName = "print" | "protect" | "compress" | "ocr" | "export" | "sign" | "properties" | "design" | "compare" | "shortcuts";
 
 const input = "h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-brand";
 
@@ -61,6 +61,8 @@ export function ToolDialog({ name, doc, onClose }: { name: DialogName; doc: Open
       return <DesignDialog doc={doc} onClose={onClose} />;
     case "compare":
       return <CompareDialog doc={doc} onClose={onClose} />;
+    case "shortcuts":
+      return <ShortcutsDialog onClose={onClose} />;
   }
 }
 
@@ -798,6 +800,71 @@ function CompareDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) 
           </div>
         </div>
       )}
+    </Modal>
+  );
+}
+
+const SHORTCUTS: [string, [string, string][]][] = [
+  [
+    "Datei",
+    [
+      ["Strg O", "Öffnen"],
+      ["Strg S", "Speichern"],
+      ["Strg Umschalt S", "Speichern unter"],
+      ["Strg P", "Drucken"],
+      ["Strg W", "Tab schließen"],
+      ["Strg Tab", "Nächster Tab"],
+    ],
+  ],
+  [
+    "Bearbeiten",
+    [
+      ["Strg Z", "Rückgängig"],
+      ["Strg Y", "Wiederholen"],
+      ["Strg C", "Markierten Text kopieren"],
+      ["Strg F", "Suchen"],
+      ["Enter / Umschalt Enter", "Nächster / vorheriger Treffer"],
+    ],
+  ],
+  [
+    "Ansicht",
+    [
+      ["Strg + / Strg −", "Vergrößern / Verkleinern"],
+      ["Strg Mausrad", "Zoomen"],
+      ["Strg 0", "Breite anpassen"],
+      ["Strg 9", "Ganze Seite"],
+      ["Strg Pos1 / Strg Ende", "Erste / letzte Seite"],
+      ["F11", "Vollbild"],
+      ["Alt ← / Alt →, Maustasten 4/5", "Zurück / Vor"],
+    ],
+  ],
+  [
+    "Seiten organisieren",
+    [
+      ["Strg A", "Alle Seiten auswählen"],
+      ["Entf", "Ausgewählte löschen"],
+      ["Strg ← / Strg →", "Nach links / rechts drehen"],
+      ["Esc", "Auswahl aufheben"],
+    ],
+  ],
+];
+
+function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="Tastenkürzel" wide onClose={onClose}>
+      <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+        {SHORTCUTS.map(([group, keys]) => (
+          <section key={group}>
+            <h3 className="mb-1.5 text-sm font-semibold">{group}</h3>
+            {keys.map(([k, what]) => (
+              <div key={k} className="flex items-center justify-between gap-3 py-0.5 text-sm">
+                <span className="text-muted">{what}</span>
+                <kbd className="rounded border border-line bg-panel px-1.5 py-0.5 font-sans text-xs whitespace-nowrap">{k}</kbd>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
     </Modal>
   );
 }

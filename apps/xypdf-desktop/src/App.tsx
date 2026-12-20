@@ -90,6 +90,22 @@ export function App() {
     return () => window.removeEventListener("contextmenu", onMenu);
   }, []);
 
+  // F11: full screen (Escape leaves it).
+  useEffect(() => {
+    const onKey = async (e: KeyboardEvent) => {
+      const w = getCurrentWindow();
+      if (e.key === "F1" && useDocs.getState().activeId !== null) {
+        e.preventDefault();
+        showDialog("shortcuts");
+      } else if (e.key === "F11") {
+        e.preventDefault();
+        await w.setFullscreen(!(await w.isFullscreen()));
+      } else if (e.key === "Escape" && !document.querySelector('[role="dialog"]') && (await w.isFullscreen())) await w.setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // Back and forward: mouse buttons 4 and 5, Alt+Left and Alt+Right. An open dialog closes first.
   useEffect(() => {
     const navigate = (direction: "back" | "forward") => {
