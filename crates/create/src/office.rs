@@ -53,14 +53,11 @@ pub fn office_to_pdf(name: &str, _bytes: &[u8]) -> Result<Vec<u8>, CreateError> 
 /// that fails, with LibreOffice.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn office_to_pdf(name: &str, bytes: &[u8]) -> Result<Vec<u8>, CreateError> {
-    #[cfg(windows)]
-    let microsoft_error = match ms::convert(name, bytes, TIMEOUT) {
+    let microsoft_error = match microsoft_office(name, bytes) {
         Ok(Some(pdf)) => return Ok(pdf),
         Ok(None) => None,
         Err(e) => Some(e),
     };
-    #[cfg(not(windows))]
-    let microsoft_error: Option<CreateError> = None;
     native::check_override(name, std::env::var_os("XYPDF_SOFFICE").as_deref())?;
     let Some(program) = native::libreoffice() else {
         // Microsoft Office was there but failed: its reason is the useful one.
@@ -71,6 +68,18 @@ pub fn office_to_pdf(name: &str, bytes: &[u8]) -> Result<Vec<u8>, CreateError> {
         }));
     };
     native::convert_with(&program, name, bytes, TIMEOUT)
+}
+
+/// Microsoft Office's own conversion: `Ok(None)` when it isn't there (always, off Windows).
+#[cfg(windows)]
+fn microsoft_office(name: &str, bytes: &[u8]) -> Result<Option<Vec<u8>>, CreateError> {
+    ms::convert(name, bytes, TIMEOUT)
+}
+
+/// Microsoft Office's own conversion: `Ok(None)` when it isn't there (always, off Windows).
+#[cfg(all(not(windows), not(target_arch = "wasm32")))]
+fn microsoft_office(_name: &str, _bytes: &[u8]) -> Result<Option<Vec<u8>>, CreateError> {
+    Ok(None)
 }
 
 #[cfg(windows)]
