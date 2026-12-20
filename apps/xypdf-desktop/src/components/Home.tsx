@@ -3,6 +3,7 @@ import { Clock, Combine, EyeOff, FileDown, FileText, FolderOpen, LayoutGrid, Loc
 import type { DialogName } from "./ToolDialogs";
 import type { Mode } from "@/lib/store";
 import { useDocs } from "@/lib/store";
+import { t } from "@/lib/i18n";
 import { Button, Logo } from "./ui";
 
 function fileName(path: string) {
@@ -18,17 +19,17 @@ function folder(path: string) {
 export type HomeAction = { mode: Mode } | { dialog: DialogName } | { combine: true } | { allTools: true };
 
 const TILES: [string, string, LucideIcon, HomeAction, string][] = [
-  ["Bearbeiten", "Text und Bilder ändern", Pencil, { mode: "edit" }, "#0B5FCC"],
-  ["Ausfüllen & Unterschreiben", "Formulare ausfüllen, unterschreiben", PenLine, { mode: "fill" }, "#7C3AED"],
-  ["Kommentieren", "Markieren, Notizen, Stempel", MessageSquare, { mode: "comment" }, "#D97706"],
-  ["Seiten organisieren", "Drehen, löschen, sortieren", LayoutGrid, { mode: "organize" }, "#059669"],
-  ["Zusammenfügen", "Mehrere Dateien zu einem PDF", Combine, { combine: true }, "#0891B2"],
-  ["Exportieren", "In Word, Bilder, Text", FileDown, { dialog: "export" }, "#2563EB"],
-  ["Schwärzen", "Inhalte endgültig entfernen", EyeOff, { mode: "redact" }, "#DC2626"],
-  ["Schützen", "Mit Passwort verschlüsseln", Lock, { dialog: "protect" }, "#4B5563"],
-  ["Verkleinern", "Dateigröße reduzieren", Minimize2, { dialog: "compress" }, "#16A34A"],
-  ["Text erkennen", "Scans durchsuchbar machen (OCR)", ScanText, { dialog: "ocr" }, "#9333EA"],
-  ["Alle Werkzeuge", "Über 200 Funktionen", Wrench, { allTools: true }, "#334155"],
+  [t("Bearbeiten"), t("Text und Bilder ändern"), Pencil, { mode: "edit" }, "#0B5FCC"],
+  [t("Ausfüllen & Unterschreiben"), t("Formulare ausfüllen, unterschreiben"), PenLine, { mode: "fill" }, "#7C3AED"],
+  [t("Kommentieren"), t("Markieren, Notizen, Stempel"), MessageSquare, { mode: "comment" }, "#D97706"],
+  [t("Seiten organisieren"), t("Drehen, löschen, sortieren"), LayoutGrid, { mode: "organize" }, "#059669"],
+  [t("Zusammenfügen"), t("Mehrere Dateien zu einem PDF"), Combine, { combine: true }, "#0891B2"],
+  [t("Exportieren"), t("In Word, Bilder, Text"), FileDown, { dialog: "export" }, "#2563EB"],
+  [t("Schwärzen"), t("Inhalte endgültig entfernen"), EyeOff, { mode: "redact" }, "#DC2626"],
+  [t("Schützen"), t("Mit Passwort verschlüsseln"), Lock, { dialog: "protect" }, "#4B5563"],
+  [t("Verkleinern"), t("Dateigröße reduzieren"), Minimize2, { dialog: "compress" }, "#16A34A"],
+  [t("Text erkennen"), t("Scans durchsuchbar machen (OCR)"), ScanText, { dialog: "ocr" }, "#9333EA"],
+  [t("Alle Werkzeuge"), t("Über 200 Funktionen"), Wrench, { allTools: true }, "#334155"],
 ];
 
 export function Home({ onOpen, onCombine, onTool }: { onOpen: () => void; onCombine: () => void; onTool: (action: HomeAction) => void }) {
@@ -40,28 +41,28 @@ export function Home({ onOpen, onCombine, onTool }: { onOpen: () => void; onComb
         <div className="flex items-center gap-4">
           <Logo size={56} />
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Willkommen bei xypdf</h1>
-            <p className="mt-1 text-muted">PDFs lesen, organisieren und bearbeiten. Lokal, ohne Konto.</p>
+            <h1 className="text-3xl font-semibold tracking-tight">{t("Willkommen bei xypdf")}</h1>
+            <p className="mt-1 text-muted">{t("PDFs lesen, organisieren und bearbeiten. Lokal, ohne Konto.")}</p>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-4 rounded-xl border-2 border-dashed border-line bg-surface px-8 py-12 text-center">
           <FileText size={40} className="text-brand" strokeWidth={1.5} />
           <div>
-            <p className="text-base font-medium">PDF hierher ziehen</p>
-            <p className="text-sm text-muted">oder eine Datei auswählen</p>
+            <p className="text-base font-medium">{t("PDF hierher ziehen")}</p>
+            <p className="text-sm text-muted">{t("oder eine Datei auswählen")}</p>
           </div>
           <Button variant="primary" onClick={onOpen}>
-            <FolderOpen size={16} /> PDF öffnen
-            <span className="ml-1 text-xs font-normal opacity-75">Strg O</span>
+            <FolderOpen size={16} /> {t("PDF öffnen")}
+            <span className="ml-1 text-xs font-normal opacity-75">{t("Strg O")}</span>
           </Button>
           <Button onClick={onCombine}>
-            <Combine size={16} /> Dateien zusammenfügen
+            <Combine size={16} /> {t("Dateien zusammenfügen")}
           </Button>
         </div>
 
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-muted">Werkzeuge</h2>
+          <h2 className="mb-2 text-sm font-semibold text-muted">{t("Werkzeuge")}</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {TILES.map(([title, hint, Icon, action, color]) => (
               <button
@@ -85,7 +86,7 @@ export function Home({ onOpen, onCombine, onTool }: { onOpen: () => void; onComb
         {recent.length > 0 && (
           <section>
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted">
-              <Clock size={14} /> Zuletzt geöffnet
+              <Clock size={14} /> {t("Zuletzt geöffnet")}
             </h2>
             <ul className="overflow-hidden rounded-xl border border-line bg-surface">
               {recent.map((path) => (

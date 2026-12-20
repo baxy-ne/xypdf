@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { t } from "@/lib/i18n";
 import { type AddedItem, type PageObject, type Paragraph, type Rect, useToolData } from "@/lib/pageData";
 import { type Tool, useDocs } from "@/lib/store";
 import { openContextMenu } from "./ContextMenu";
@@ -79,7 +80,7 @@ export function EditLayer({ doc, revision, page, zoom, tool, style, near }: { do
     setSelected(keyOf(obj));
     if (obj.kind === "text") {
       const p = paragraphOf(obj.index);
-      if (p?.clipping) fail("Dieser Text ist als Beschneidungspfad gezeichnet und kann nicht als Text bearbeitet werden.");
+      if (p?.clipping) fail(t("Dieser Text ist als Beschneidungspfad gezeichnet und kann nicht als Text bearbeitet werden."));
       else if (p) setEditing({ kind: "paragraph", paragraph: p });
     } else if (obj.kind === "added") {
       const item = addedOf(obj.index);
@@ -128,7 +129,7 @@ export function EditLayer({ doc, revision, page, zoom, tool, style, near }: { do
         return (
           <div
             key={k}
-            title={o.kind === "image" ? "Bild: ziehen zum Verschieben" : "Klicken zum Bearbeiten, ziehen zum Verschieben"}
+            title={o.kind === "image" ? t("Bild: ziehen zum Verschieben") : t("Klicken zum Bearbeiten, ziehen zum Verschieben")}
             className={cn(
               "edit-object absolute",
               selected === k && "edit-selected",
@@ -146,14 +147,14 @@ export function EditLayer({ doc, revision, page, zoom, tool, style, near }: { do
             onContextMenu={(e) => {
               setSelected(k);
               openContextMenu(e, [
-                ...(o.kind !== "image" ? [{ label: "Text bearbeiten", onSelect: () => open(o) }] : []),
-                ...(o.kind === "added" ? [{ label: "Löschen", danger: true, onSelect: () => void edit(doc, "content_delete", { page, index: o.index }) }] : []),
+                ...(o.kind !== "image" ? [{ label: t("Text bearbeiten"), onSelect: () => open(o) }] : []),
+                ...(o.kind === "added" ? [{ label: t("Löschen"), danger: true, onSelect: () => void edit(doc, "content_delete", { page, index: o.index }) }] : []),
               ]);
             }}
           />
         );
       })}
-      {editing && <InlineEditor editing={editing} zoom={zoom} style={style} onCommit={(t) => void commit(t)} onCancel={() => setEditing(null)} />}
+      {editing && <InlineEditor editing={editing} zoom={zoom} style={style} onCommit={(text) => void commit(text)} onCancel={() => setEditing(null)} />}
     </div>
   );
 }
@@ -208,11 +209,11 @@ function InlineEditor({ editing, zoom, style, onCommit, onCancel }: { editing: E
         }}
       />
       <div className="mt-1 flex gap-1">
-        <button type="button" title="Übernehmen (Strg Enter)" className="flex h-7 items-center gap-1 rounded bg-brand px-2 text-xs text-white" onClick={() => onCommit(text)}>
-          <Check size={14} /> Übernehmen
+        <button type="button" title={t("Übernehmen (Strg+Enter)")} className="flex h-7 items-center gap-1 rounded bg-brand px-2 text-xs text-white" onClick={() => onCommit(text)}>
+          <Check size={14} /> {t("Übernehmen")}
         </button>
-        <button type="button" title="Abbrechen (Esc)" className="flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 text-xs" onClick={onCancel}>
-          <X size={14} /> Abbrechen
+        <button type="button" title={t("Abbrechen (Esc)")} className="flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 text-xs" onClick={onCancel}>
+          <X size={14} /> {t("Abbrechen")}
         </button>
       </div>
     </div>

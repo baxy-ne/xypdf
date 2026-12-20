@@ -2,13 +2,14 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import { ArrowDown, ArrowUp, FilePlus2, FileText, X } from "lucide-react";
 import { useState } from "react";
 import { tool } from "@/lib/engine";
+import { t } from "@/lib/i18n";
 import { fileName, useDocs } from "@/lib/store";
 import { Modal } from "./Modal";
 import { Button, IconButton } from "./ui";
 
 const FILTERS = [
-  { name: "PDFs, Bilder und Office-Dateien", extensions: ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "txt", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "odt", "ods", "odp", "rtf"] },
-  { name: "PDF-Dokumente", extensions: ["pdf"] },
+  { name: t("PDFs, Bilder und Office-Dateien"), extensions: ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "txt", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "odt", "ods", "odp", "rtf"] },
+  { name: t("PDF-Dokumente"), extensions: ["pdf"] },
 ];
 
 /** Combine several files, in an order the user sets, into one new PDF. */
@@ -32,7 +33,8 @@ export function CombineDialog({ initial, onClose }: { initial: string[]; onClose
   const combine = async () => {
     const first = files[0];
     const folder = first ? first.replace(/[\\/][^\\/]*$/, "") : undefined;
-    const picked = await saveDialog({ defaultPath: folder ? `${folder}\\Zusammengefügt.pdf` : "Zusammengefügt.pdf", filters: [{ name: "PDF-Dokument", extensions: ["pdf"] }] });
+    const outName = t("Zusammengefügt.pdf");
+    const picked = await saveDialog({ defaultPath: folder ? `${folder}\\${outName}` : outName, filters: [{ name: t("PDF-Dokument"), extensions: ["pdf"] }] });
     if (!picked) return;
     const out = picked.toLowerCase().endsWith(".pdf") ? picked : `${picked}.pdf`;
     const ok = await task(() => tool("doc_combine", { paths: files, out, open: false }));
@@ -44,21 +46,22 @@ export function CombineDialog({ initial, onClose }: { initial: string[]; onClose
 
   return (
     <Modal
-      title="Dateien zusammenfügen"
+      title={t("Dateien zusammenfügen")}
       wide
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Abbrechen</Button>
+          <Button onClick={onClose}>{t("Abbrechen")}</Button>
           <Button variant="primary" disabled={files.length < 2} onClick={() => void combine()}>
-            Zusammenfügen
+            {t("Zusammenfügen")}
           </Button>
         </>
       }
     >
       <p className="mb-3 text-sm text-muted">
-        Die Dateien werden in dieser Reihenfolge zu einem PDF zusammengefügt. Bilder und Textdateien werden dabei in PDF umgewandelt,
-        Word-, Excel- und PowerPoint-Dateien mit deinem installierten Microsoft Office (oder LibreOffice).
+        {t(
+          "Die Dateien werden in dieser Reihenfolge zu einem PDF zusammengefügt. Bilder und Textdateien werden dabei in PDF umgewandelt, Word-, Excel- und PowerPoint-Dateien mit deinem installierten Microsoft Office (oder LibreOffice).",
+        )}
       </p>
       {files.length > 0 ? (
         <ul className="mb-3 overflow-hidden rounded-lg border border-line">
@@ -69,23 +72,23 @@ export function CombineDialog({ initial, onClose }: { initial: string[]; onClose
               <span className="min-w-0 flex-1 truncate text-sm" title={f}>
                 {fileName(f)}
               </span>
-              <IconButton label="Nach oben" disabled={i === 0} onClick={() => moveBy(i, -1)}>
+              <IconButton label={t("Nach oben")} disabled={i === 0} onClick={() => moveBy(i, -1)}>
                 <ArrowUp size={15} />
               </IconButton>
-              <IconButton label="Nach unten" disabled={i === files.length - 1} onClick={() => moveBy(i, 1)}>
+              <IconButton label={t("Nach unten")} disabled={i === files.length - 1} onClick={() => moveBy(i, 1)}>
                 <ArrowDown size={15} />
               </IconButton>
-              <IconButton label="Entfernen" onClick={() => setFiles((all) => all.filter((_, j) => j !== i))}>
+              <IconButton label={t("Entfernen")} onClick={() => setFiles((all) => all.filter((_, j) => j !== i))}>
                 <X size={15} />
               </IconButton>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mb-3 rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">Noch keine Dateien ausgewählt.</p>
+        <p className="mb-3 rounded-lg border border-dashed border-line p-6 text-center text-sm text-muted">{t("Noch keine Dateien ausgewählt.")}</p>
       )}
       <Button onClick={() => void add()}>
-        <FilePlus2 size={15} /> Dateien hinzufügen
+        <FilePlus2 size={15} /> {t("Dateien hinzufügen")}
       </Button>
     </Modal>
   );

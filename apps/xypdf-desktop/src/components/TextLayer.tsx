@@ -1,6 +1,7 @@
 import { Copy, Highlighter, Strikethrough, Underline } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { authorArgs } from "@/lib/author";
+import { t } from "@/lib/i18n";
 import { useDocs } from "@/lib/store";
 import { clearSelection, glyphAt, lineRects, type PageGlyphs, pageGlyphs, quadsOf, selectedText, useSelection } from "@/lib/text";
 import { openContextMenu } from "./ContextMenu";
@@ -107,11 +108,11 @@ export function TextLayer({
       onContextMenu={(e) => {
         if (!selection) return;
         openContextMenu(e, [
-          { label: "Kopieren", icon: Copy, onSelect: () => void copySelection() },
+          { label: t("Kopieren"), icon: Copy, onSelect: () => void copySelection() },
           "separator",
-          { label: "Hervorheben", icon: Highlighter, onSelect: () => mark("highlight") },
-          { label: "Unterstreichen", icon: Underline, onSelect: () => mark("underline") },
-          { label: "Durchstreichen", icon: Strikethrough, onSelect: () => mark("strikeout") },
+          { label: t("Hervorheben"), icon: Highlighter, onSelect: () => mark("highlight") },
+          { label: t("Unterstreichen"), icon: Underline, onSelect: () => mark("underline") },
+          { label: t("Durchstreichen"), icon: Strikethrough, onSelect: () => mark("strikeout") },
         ]);
       }}
     >

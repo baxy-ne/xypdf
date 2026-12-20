@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { authorArgs } from "@/lib/author";
+import { t } from "@/lib/i18n";
 import type { MarkKind } from "@/lib/signature";
 import { type Tool, useDocs } from "@/lib/store";
 
@@ -62,7 +63,7 @@ export function FillLayer({
         <input
           autoFocus
           value={draft.text}
-          placeholder="Text eingeben"
+          placeholder={t("Text eingeben")}
           onChange={(e) => setDraft({ ...draft, text: e.target.value })}
           onBlur={commit}
           onKeyDown={(e) => {

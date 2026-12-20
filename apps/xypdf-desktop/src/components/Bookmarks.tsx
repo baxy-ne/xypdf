@@ -1,6 +1,7 @@
 import { BookmarkPlus, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { askText } from "@/lib/dialogs";
+import { t } from "@/lib/i18n";
 import { useToolData } from "@/lib/pageData";
 import { type OpenDoc, useDocs } from "@/lib/store";
 import { openContextMenu } from "./ContextMenu";
@@ -15,11 +16,11 @@ export function Bookmarks({ doc }: { doc: OpenDoc }) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
 
   const add = async () => {
-    const title = await askText({ title: "Lesezeichen hinzufügen", message: `Lesezeichen für Seite ${doc.page}:`, ok: "Hinzufügen", placeholder: "Titel" });
+    const title = await askText({ title: t("Lesezeichen hinzufügen"), message: t("Lesezeichen für Seite {page}:", { page: doc.page }), ok: t("Hinzufügen"), placeholder: t("Titel") });
     if (title?.trim()) await edit(doc.id, "bookmark_add", { title: title.trim(), page: doc.page, top: 0 });
   };
   const rename = async (b: Bookmark) => {
-    const title = await askText({ title: "Lesezeichen umbenennen", message: "Neuer Titel:", ok: "Umbenennen", placeholder: b.title });
+    const title = await askText({ title: t("Lesezeichen umbenennen"), message: t("Neuer Titel:"), ok: t("Umbenennen"), placeholder: b.title });
     if (title?.trim()) await edit(doc.id, "bookmark_rename", { path: b.path, title: title.trim() });
   };
 
@@ -35,14 +36,14 @@ export function Bookmarks({ doc }: { doc: OpenDoc }) {
             onClick={() => b.page && update(doc.id, { scrollTo: b.page })}
             onContextMenu={(e) =>
               openContextMenu(e, [
-                { label: "Umbenennen", icon: Pencil, onSelect: () => void rename(b) },
-                { label: "Löschen", icon: Trash2, danger: true, onSelect: () => void edit(doc.id, "bookmark_delete", { path: b.path }) },
+                { label: t("Umbenennen"), icon: Pencil, onSelect: () => void rename(b) },
+                { label: t("Löschen"), icon: Trash2, danger: true, onSelect: () => void edit(doc.id, "bookmark_delete", { path: b.path }) },
               ])
             }
           >
             <button
               type="button"
-              aria-label={open ? "Zuklappen" : "Aufklappen"}
+              aria-label={open ? t("Zuklappen") : t("Aufklappen")}
               className={cn("flex h-4 w-4 shrink-0 items-center justify-center", !b.children.length && "invisible")}
               onClick={(e) => {
                 e.stopPropagation();
@@ -70,9 +71,9 @@ export function Bookmarks({ doc }: { doc: OpenDoc }) {
   return (
     <div className="flex flex-col gap-1 px-2">
       <Button variant="ghost" className="mb-1 h-8 justify-start px-2" onClick={() => void add()}>
-        <BookmarkPlus size={15} /> Lesezeichen für Seite {doc.page}
+        <BookmarkPlus size={15} /> {t("Lesezeichen für Seite {page}", { page: doc.page })}
       </Button>
-      {list.length ? render(list, 0) : <p className="px-2 py-6 text-center text-sm text-muted">Dieses Dokument hat keine Lesezeichen.</p>}
+      {list.length ? render(list, 0) : <p className="px-2 py-6 text-center text-sm text-muted">{t("Dieses Dokument hat keine Lesezeichen.")}</p>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Download, RotateCw, X } from "lucide-react";
+import { t } from "@/lib/i18n";
 import { hideUpdateCard, installUpdate, restartApp, useUpdates } from "@/lib/updater";
 import { Button, IconButton } from "./ui";
 
@@ -16,10 +17,10 @@ export function UpdateCard() {
     <div role="status" className="fixed right-4 bottom-4 z-30 w-[360px] rounded-xl border border-line bg-surface p-4 shadow-xl">
       <div className="flex items-start justify-between gap-2">
         <div className="font-semibold">
-          {phase === "installed" ? "Update bereit" : phase === "error" ? "Update fehlgeschlagen" : `xypdf ${version} ist da`}
+          {phase === "installed" ? t("Update bereit") : phase === "error" ? t("Update fehlgeschlagen") : t("xypdf {version} ist da", { version: version ?? "" })}
         </div>
         {phase !== "downloading" && (
-          <IconButton label="Ausblenden" className="-mt-1 -mr-1" onClick={hideUpdateCard}>
+          <IconButton label={t("Ausblenden")} className="-mt-1 -mr-1" onClick={hideUpdateCard}>
             <X size={16} />
           </IconButton>
         )}
@@ -36,7 +37,7 @@ export function UpdateCard() {
           </div>
           <div className="mt-1.5 text-xs text-muted tabular-nums">
             {megabytes(downloaded)}
-            {total > 0 && ` von ${megabytes(total)}`}
+            {total > 0 && ` ${t("von {total}", { total: megabytes(total) })}`}
           </div>
         </div>
       )}
@@ -44,12 +45,12 @@ export function UpdateCard() {
       <div className="mt-3 flex justify-end gap-2">
         {phase === "available" && (
           <Button variant="primary" onClick={() => void installUpdate()}>
-            <Download size={15} /> Herunterladen und installieren
+            <Download size={15} /> {t("Herunterladen und installieren")}
           </Button>
         )}
         {phase === "installed" && (
           <Button variant="primary" onClick={() => void restartApp()}>
-            <RotateCw size={15} /> Jetzt neu starten
+            <RotateCw size={15} /> {t("Jetzt neu starten")}
           </Button>
         )}
       </div>

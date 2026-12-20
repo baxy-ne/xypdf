@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, Loader2, Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { t } from "@/lib/i18n";
 import { closeSearch, runSearch, stepHit, useSearch } from "@/lib/search";
 import { type OpenDoc, useDocs } from "@/lib/store";
 import { IconButton } from "./ui";
@@ -26,8 +27,8 @@ export function SearchBar({ doc }: { doc: OpenDoc }) {
   useEffect(() => {
     if (!hit) return;
     if (hit.page !== doc.page) update(doc.id, { scrollTo: hit.page });
-    const t = window.setTimeout(() => document.querySelector("[data-hit-current]")?.scrollIntoView({ block: "center", inline: "nearest" }), 60);
-    return () => window.clearTimeout(t);
+    const timeout = window.setTimeout(() => document.querySelector("[data-hit-current]")?.scrollIntoView({ block: "center", inline: "nearest" }), 60);
+    return () => window.clearTimeout(timeout);
   }, [hit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
@@ -38,7 +39,7 @@ export function SearchBar({ doc }: { doc: OpenDoc }) {
         ref={input}
         autoFocus
         defaultValue={query}
-        placeholder="Im Dokument suchen"
+        placeholder={t("Im Dokument suchen")}
         className="h-7 w-72 rounded border border-line bg-surface px-2 text-sm outline-none focus:border-brand"
         onChange={(e) => {
           const q = e.target.value;
@@ -56,19 +57,19 @@ export function SearchBar({ doc }: { doc: OpenDoc }) {
         ) : error ? (
           <span className="text-danger">{error}</span>
         ) : query ? (
-          hits.length ? `${current + 1} von ${hits.length}${more ? "+" : ""}` : "Keine Treffer"
+          hits.length ? t("{current} von {n}", { current: current + 1, n: `${hits.length}${more ? "+" : ""}` }) : t("Keine Treffer")
         ) : (
           ""
         )}
       </span>
-      <IconButton label="Vorheriger Treffer (Umschalt Enter)" disabled={!hits.length} onClick={() => stepHit(-1)}>
+      <IconButton label={t("Vorheriger Treffer (Umschalt Enter)")} disabled={!hits.length} onClick={() => stepHit(-1)}>
         <ChevronUp size={17} />
       </IconButton>
-      <IconButton label="Nächster Treffer (Enter)" disabled={!hits.length} onClick={() => stepHit(1)}>
+      <IconButton label={t("Nächster Treffer (Enter)")} disabled={!hits.length} onClick={() => stepHit(1)}>
         <ChevronDown size={17} />
       </IconButton>
       <div className="flex-1" />
-      <IconButton label="Suche schließen (Esc)" onClick={closeSearch}>
+      <IconButton label={t("Suche schließen (Esc)")} onClick={closeSearch}>
         <X size={17} />
       </IconButton>
     </div>

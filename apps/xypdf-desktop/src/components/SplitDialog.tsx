@@ -3,6 +3,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { tool } from "@/lib/engine";
+import { t } from "@/lib/i18n";
 import { type OpenDoc, pageRanges, useDocs } from "@/lib/store";
 import { Modal } from "./Modal";
 import { Button } from "./ui";
@@ -47,18 +48,22 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
   if (done) {
     return (
       <Modal
-        title="Aufgeteilt"
+        title={t("Aufgeteilt")}
         onClose={onClose}
         footer={
           <>
-            {folder && <Button onClick={() => void openPath(folder)}>Ordner öffnen</Button>}
+            {folder && <Button onClick={() => void openPath(folder)}>{t("Ordner öffnen")}</Button>}
             <Button variant="primary" onClick={onClose}>
-              Fertig
+              {t("Fertig")}
             </Button>
           </>
         }
       >
-        <p className="text-sm">„{doc.name}“ wurde in {done.length || "mehrere"} Dateien aufgeteilt.</p>
+        <p className="text-sm">
+          {done.length
+            ? t("„{name}“ wurde in {n} Dateien aufgeteilt.", { name: doc.name, n: done.length })
+            : t("„{name}“ wurde in mehrere Dateien aufgeteilt.", { name: doc.name })}
+        </p>
         {done.length > 0 && (
           <ul className="mt-3 max-h-48 overflow-y-auto rounded-md border border-line text-sm">
             {done.map((f) => (
@@ -74,13 +79,13 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
 
   return (
     <Modal
-      title="PDF aufteilen"
+      title={t("PDF aufteilen")}
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Abbrechen</Button>
+          <Button onClick={onClose}>{t("Abbrechen")}</Button>
           <Button variant="primary" disabled={!folder || (way === "before" && !starts.length)} onClick={() => void split()}>
-            Aufteilen
+            {t("Aufteilen")}
           </Button>
         </>
       }
@@ -88,7 +93,7 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
       <div className="flex flex-col gap-2">
         {option(
           "every",
-          "Alle",
+          t("Jeweils nach"),
           <span className="flex items-center gap-2 text-sm">
             <input
               type="number"
@@ -98,14 +103,14 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
               onChange={(e) => setEvery(Math.max(1, Number(e.target.value) || 1))}
               className="h-8 w-16 rounded border border-line bg-surface text-center"
             />
-            Seiten eine neue Datei
+            {t("Seiten eine neue Datei")}
           </span>,
         )}
-        {option("before", starts.length ? `Vor den ausgewählten Seiten (${pageRanges(starts)})` : "Vor den ausgewählten Seiten (keine Seite ab 2 ausgewählt)", undefined, !starts.length)}
-        {option("bookmarks", "An den Lesezeichen der obersten Ebene")}
+        {option("before", starts.length ? t("Vor den ausgewählten Seiten ({pages})", { pages: pageRanges(starts) }) : t("Vor den ausgewählten Seiten (keine Seite ab 2 ausgewählt)"), undefined, !starts.length)}
+        {option("bookmarks", t("An den Lesezeichen der obersten Ebene"))}
         {option(
           "size",
-          "Nach Dateigröße, höchstens",
+          t("Nach Dateigröße, höchstens"),
           <span className="flex items-center gap-2 text-sm">
             <input
               type="number"
@@ -117,14 +122,14 @@ export function SplitDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => voi
             MB
           </span>,
         )}
-        <div className="mt-3 text-sm font-medium">Speichern in</div>
+        <div className="mt-3 text-sm font-medium">{t("Speichern in")}</div>
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate rounded-md border border-line bg-panel px-3 py-2 text-sm">{folder ?? "Kein Ordner gewählt"}</span>
+          <span className="min-w-0 flex-1 truncate rounded-md border border-line bg-panel px-3 py-2 text-sm">{folder ?? t("Kein Ordner gewählt")}</span>
           <Button onClick={() => void pickFolder()}>
-            <FolderOpen size={15} /> Ändern
+            <FolderOpen size={15} /> {t("Ändern")}
           </Button>
         </div>
-        <p className="text-xs text-muted">Die Dateien heißen „{doc.name.replace(/\.pdf$/i, "")}-part1.pdf“, „…-part2.pdf“ usw.</p>
+        <p className="text-xs text-muted">{t("Die Dateien heißen „{base}-part1.pdf“, „…-part2.pdf“ usw.", { base: doc.name.replace(/\.pdf$/i, "") })}</p>
       </div>
     </Modal>
   );

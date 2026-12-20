@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { lang } from "./i18n";
 
 /** One part of a tool result, as the Rust side sends it. */
 type Part = { type: "json"; value: unknown } | { type: "png"; width: number; height: number };
@@ -44,8 +45,8 @@ export function closeDocument(doc: number, discardChanges = false): Promise<unkn
 export type Raster = { width: number; height: number; data: ImageData };
 
 /** Renders page `page` (1-based) at `scale` device pixels per PDF point. */
-export async function renderPage(doc: number, page: number, scale: number): Promise<Raster> {
-  const buffer = await invoke<ArrayBuffer>("render_page", { doc, page, scale });
+export async function renderPage(doc: number, page: number, scale: number, options: { tile?: [number, number, number, number]; preview?: boolean } = {}): Promise<Raster> {
+  const buffer = await invoke<ArrayBuffer>("render_page", { doc, page, scale, tile: options.tile ?? null, preview: options.preview ?? false });
   const view = new DataView(buffer);
   const width = view.getUint32(0, true);
   const height = view.getUint32(4, true);
@@ -82,9 +83,10 @@ const GERMAN: [RegExp, string | ((...m: string[]) => string)][] = [
   [/There is not enough space on the disk|os error 112\b/i, "Auf dem Datenträger ist nicht genug Platz."],
 ];
 
-/** The engine's error text without the tool-call framing, in German where we know the message. */
+/** The engine's error text without the tool-call framing; in the German interface, in German where we know the message. */
 export function errorText(error: unknown): string {
   const text = String(error).replace(/^Error:\s*/, "");
+  if (lang() !== "de") return text;
   for (const [re, german] of GERMAN) {
     const m = re.exec(text);
     if (m) return typeof german === "string" ? german : german(...(m as unknown as string[]));

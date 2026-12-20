@@ -2,6 +2,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { useState } from "react";
 import { tool } from "@/lib/engine";
+import { t } from "@/lib/i18n";
 import { useToolData } from "@/lib/pageData";
 import { type OpenDoc, useDocs } from "@/lib/store";
 import { Modal } from "./Modal";
@@ -23,12 +24,12 @@ type Signature = {
 };
 
 const DETAILS: [RegExp, string][] = [
-  [/has not been modified since this signature was applied/i, "Das Dokument wurde seit dieser Signatur nicht verändert."],
-  [/has been modified|was changed after/i, "Das Dokument wurde nach der Signatur verändert."],
-  [/identity is unknown/i, "Die Identität des Unterzeichners ist unbekannt: Sein Zertifikat steht nicht in deiner Liste vertrauenswürdiger Zertifikate."],
-  [/identity is valid/i, "Die Identität des Unterzeichners ist gültig."],
-  [/signing time is from the clock on the signer's computer/i, "Die Signaturzeit stammt von der Uhr des Computers, auf dem signiert wurde."],
-  [/timestamp/i, "Die Signaturzeit ist durch einen Zeitstempel belegt."],
+  [/has not been modified since this signature was applied/i, t("Das Dokument wurde seit dieser Signatur nicht verändert.")],
+  [/has been modified|was changed after/i, t("Das Dokument wurde nach der Signatur verändert.")],
+  [/identity is unknown/i, t("Die Identität des Unterzeichners ist unbekannt: Sein Zertifikat steht nicht in deiner Liste vertrauenswürdiger Zertifikate.")],
+  [/identity is valid/i, t("Die Identität des Unterzeichners ist gültig.")],
+  [/signing time is from the clock on the signer's computer/i, t("Die Signaturzeit stammt von der Uhr des Computers, auf dem signiert wurde.")],
+  [/timestamp/i, t("Die Signaturzeit ist durch einen Zeitstempel belegt.")],
 ];
 const german = (s: string) => DETAILS.find(([re]) => re.test(s))?.[1] ?? s;
 
@@ -41,10 +42,10 @@ function pdfDate(d: string | null): string {
 
 const look = (status: string) =>
   status === "valid"
-    ? { Icon: ShieldCheck, text: "Gültig signiert", tone: "text-[#15803d] bg-[#dcfce7]" }
+    ? { Icon: ShieldCheck, text: t("Gültig signiert"), tone: "text-[#15803d] bg-[#dcfce7]" }
     : status === "invalid"
-      ? { Icon: ShieldAlert, text: "Signatur ungültig", tone: "text-danger bg-[#fee2e2]" }
-      : { Icon: ShieldQuestion, text: "Gültigkeit unbekannt", tone: "text-[#b45309] bg-[#fef3c7]" };
+      ? { Icon: ShieldAlert, text: t("Signatur ungültig"), tone: "text-danger bg-[#fee2e2]" }
+      : { Icon: ShieldQuestion, text: t("Gültigkeit unbekannt"), tone: "text-[#b45309] bg-[#fef3c7]" };
 
 /** A banner for signed documents, with the signatures and their checks behind it. */
 export function SignatureBanner({ doc }: { doc: OpenDoc }) {
@@ -60,12 +61,12 @@ export function SignatureBanner({ doc }: { doc: OpenDoc }) {
         <Icon size={16} />
         <span className="font-medium">{text}</span>
         <span className="opacity-80">
-          {signed.length === 1 ? `von ${signed[0]?.signer ?? "Unbekannt"}` : `${signed.length} Signaturen`}
-          {worst === "unknown" && " – der Unterzeichner steht nicht in deiner Liste vertrauenswürdiger Zertifikate."}
+          {signed.length === 1 ? t("von {signer}", { signer: signed[0]?.signer ?? t("Unbekannt") }) : t("{n} Signaturen", { n: signed.length })}
+          {worst === "unknown" && t(" – der Unterzeichner steht nicht in deiner Liste vertrauenswürdiger Zertifikate.")}
         </span>
         <div className="flex-1" />
         <Button variant="ghost" className="h-7 px-2" onClick={() => setOpen(true)}>
-          Details
+          {t("Details")}
         </Button>
       </div>
       {open && <SignaturesDialog doc={doc} signatures={signed} onClose={() => setOpen(false)} />}
@@ -76,26 +77,26 @@ export function SignatureBanner({ doc }: { doc: OpenDoc }) {
 function SignaturesDialog({ doc, signatures, onClose }: { doc: OpenDoc; signatures: Signature[]; onClose: () => void }) {
   const { task, update, inform } = useDocs();
   const trust = async () => {
-    const paths = await openDialog({ multiple: true, filters: [{ name: "Zertifikate", extensions: ["cer", "crt", "pem", "der", "p7b", "p7c"] }] });
+    const paths = await openDialog({ multiple: true, filters: [{ name: t("Zertifikate"), extensions: ["cer", "crt", "pem", "der", "p7b", "p7c"] }] });
     const list = Array.isArray(paths) ? paths : paths ? [paths] : [];
     if (!list.length) return;
     if (await task(() => tool("sign_trust", { paths: list }))) {
-      inform("Zertifikat als vertrauenswürdig hinzugefügt.");
+      inform(t("Zertifikat als vertrauenswürdig hinzugefügt."));
       update(doc.id, { revision: doc.revision + 1 });
     }
   };
   return (
     <Modal
-      title="Signaturen"
+      title={t("Signaturen")}
       wide
       onClose={onClose}
       footer={
         <>
           <Button className="mr-auto" onClick={() => void trust()}>
-            Vertrauenswürdiges Zertifikat hinzufügen …
+            {t("Vertrauenswürdiges Zertifikat hinzufügen …")}
           </Button>
           <Button variant="primary" onClick={onClose}>
-            Schließen
+            {t("Schließen")}
           </Button>
         </>
       }
@@ -109,11 +110,11 @@ function SignaturesDialog({ doc, signatures, onClose }: { doc: OpenDoc; signatur
                 <span className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium", tone)}>
                   <Icon size={13} /> {text}
                 </span>
-                <span className="font-semibold">{s.signer ?? "Unbekannt"}</span>
+                <span className="font-semibold">{s.signer ?? t("Unbekannt")}</span>
                 <span className="text-muted">· {pdfDate(s.date)}</span>
                 {s.page && (
                   <button type="button" className="ml-auto text-xs text-brand hover:underline" onClick={() => update(doc.id, { scrollTo: s.page })}>
-                    Seite {s.page}
+                    {t("Seite {page}", { page: s.page })}
                   </button>
                 )}
               </div>
@@ -125,29 +126,29 @@ function SignaturesDialog({ doc, signatures, onClose }: { doc: OpenDoc; signatur
               <div className="mt-2 grid grid-cols-[120px_1fr] gap-x-3 gap-y-0.5 text-xs text-muted">
                 {s.reason && (
                   <>
-                    <span>Grund</span>
+                    <span>{t("Grund")}</span>
                     <span>{s.reason}</span>
                   </>
                 )}
                 {s.location && (
                   <>
-                    <span>Ort</span>
+                    <span>{t("Ort")}</span>
                     <span>{s.location}</span>
                   </>
                 )}
                 {s.certificate && (
                   <>
-                    <span>Ausgestellt von</span>
+                    <span>{t("Ausgestellt von")}</span>
                     <span className="break-all">{s.certificate.issuer}</span>
-                    <span>Gültig</span>
+                    <span>{t("Gültig")}</span>
                     <span>
-                      {s.certificate.valid_from.slice(0, 10)} bis {s.certificate.valid_to.slice(0, 10)}
+                      {t("{from} bis {to}", { from: s.certificate.valid_from.slice(0, 10), to: s.certificate.valid_to.slice(0, 10) })}
                     </span>
                   </>
                 )}
                 {s.algorithm && (
                   <>
-                    <span>Verfahren</span>
+                    <span>{t("Verfahren")}</span>
                     <span>{s.algorithm}</span>
                   </>
                 )}

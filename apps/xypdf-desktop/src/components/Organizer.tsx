@@ -2,6 +2,7 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 import { ArrowLeft, FilePlus2, FileOutput, FileX2, RotateCcw, RotateCw, Scissors, SquarePlus, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tool } from "@/lib/engine";
+import { t } from "@/lib/i18n";
 import { type OpenDoc, pageRanges, useDocs } from "@/lib/store";
 import { openContextMenu } from "./ContextMenu";
 import { DocActions } from "./DocActions";
@@ -14,7 +15,7 @@ const SIZE_DEFAULT = 160;
 const SIZE_MIN = 60;
 const SIZE_MAX = 640;
 const clampSize = (v: number) => Math.round(Math.min(SIZE_MAX, Math.max(SIZE_MIN, v)));
-const PDF_FILTER = [{ name: "PDF-Dokument", extensions: ["pdf"] }];
+const PDF_FILTER = [{ name: t("PDF-Dokument"), extensions: ["pdf"] }];
 
 type Drag = { pages: number[]; x: number; y: number; started: boolean; target: number | null };
 
@@ -63,7 +64,7 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
   const remove = async (pages = selection) => {
     if (!pages.length) return;
     if (pages.length >= n) {
-      useDocs.getState().fail("Ein PDF braucht mindestens eine Seite. Lass mindestens eine Seite übrig.");
+      useDocs.getState().fail(t("Ein PDF braucht mindestens eine Seite. Lass mindestens eine Seite übrig."));
       return;
     }
     await edit(doc.id, "page_delete", { pages });
@@ -73,7 +74,7 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
   const extract = async (pages = selection) => {
     if (!pages.length) return;
     const base = doc.name.replace(/\.pdf$/i, "");
-    const path = await saveDialog({ defaultPath: `${base} (Seiten ${pageRanges(pages).replace(/[–,\s]+/g, "-")}).pdf`, filters: PDF_FILTER });
+    const path = await saveDialog({ defaultPath: t("{name} (Seiten {pages}).pdf", { name: base, pages: pageRanges(pages).replace(/[–,\s]+/g, "-") }), filters: PDF_FILTER });
     if (!path) return;
     const out = path.toLowerCase().endsWith(".pdf") ? path : `${path}.pdf`;
     const ok = await task(() => tool("page_extract", { doc: doc.id, pages, out }));
@@ -177,17 +178,17 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
         <Button variant="ghost" className="h-8" onClick={() => update(doc.id, { mode: "read", selection: [] })}>
-          <ArrowLeft size={16} /> Zur Ansicht
+          <ArrowLeft size={16} /> {t("Zur Ansicht")}
         </Button>
         <div className="mx-1 h-5 w-px bg-line" />
         <DocActions doc={doc} />
-        <IconButton label="Nach links drehen (Strg ←)" disabled={none} onClick={() => void rotate(-90)}>
+        <IconButton label={t("Nach links drehen (Strg ←)")} disabled={none} onClick={() => void rotate(-90)}>
           <RotateCcw size={18} />
         </IconButton>
-        <IconButton label="Nach rechts drehen (Strg →)" disabled={none} onClick={() => void rotate(90)}>
+        <IconButton label={t("Nach rechts drehen (Strg →)")} disabled={none} onClick={() => void rotate(90)}>
           <RotateCw size={18} />
         </IconButton>
-        <IconButton label="Löschen (Entf)" disabled={none} onClick={() => void remove()}>
+        <IconButton label={t("Löschen (Entf)")} disabled={none} onClick={() => void remove()}>
           <Trash2 size={18} />
         </IconButton>
         <div className="mx-1 h-5 w-px bg-line" />
@@ -195,25 +196,25 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
           variant="ghost"
           className="h-8"
           disabled={none}
-          title="Kopiert die ausgewählten Seiten in eine neue PDF-Datei. Dieses Dokument bleibt unverändert."
+          title={t("Kopiert die ausgewählten Seiten in eine neue PDF-Datei. Dieses Dokument bleibt unverändert.")}
           onClick={() => void extract()}
         >
-          <FileOutput size={16} /> Als neue PDF speichern
+          <FileOutput size={16} /> {t("Als neue PDF speichern")}
         </Button>
         <Button variant="ghost" className="h-8" onClick={() => void insertFile()}>
-          <FilePlus2 size={16} /> Aus Datei einfügen
+          <FilePlus2 size={16} /> {t("Aus Datei einfügen")}
         </Button>
         <Button variant="ghost" className="h-8" onClick={() => void insertBlank()}>
-          <SquarePlus size={16} /> Leere Seite
+          <SquarePlus size={16} /> {t("Leere Seite")}
         </Button>
         <Button variant="ghost" className="h-8" onClick={() => setSplitting(true)}>
-          <Scissors size={16} /> Aufteilen
+          <Scissors size={16} /> {t("Aufteilen")}
         </Button>
         <div className="flex-1" />
         <span className="mr-3 text-sm text-muted tabular-nums">
-          {none ? `${n} Seiten` : `${selection.length} von ${n} ausgewählt (${pageRanges(selection)})`}
+          {none ? t("{n} Seiten", { n }) : t("{count} von {n} ausgewählt ({pages})", { count: selection.length, n, pages: pageRanges(selection) })}
         </span>
-        <IconButton label="Kleiner (Strg −)" disabled={size <= SIZE_MIN} onClick={() => zoomBy(0.8)}>
+        <IconButton label={t("Kleiner (Strg −)")} disabled={size <= SIZE_MIN} onClick={() => zoomBy(0.8)}>
           <ZoomOut size={18} />
         </IconButton>
         <input
@@ -221,17 +222,17 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
           min={SIZE_MIN}
           max={SIZE_MAX}
           value={size}
-          aria-label="Vorschaugröße"
-          title="Vorschaugröße (Strg + Mausrad)"
+          aria-label={t("Vorschaugröße")}
+          title={t("Vorschaugröße (Strg + Mausrad)")}
           className="w-28 accent-brand"
           onChange={(e) => setSize(Number(e.target.value))}
         />
-        <IconButton label="Größer (Strg +)" disabled={size >= SIZE_MAX} onClick={() => zoomBy(1.25)}>
+        <IconButton label={t("Größer (Strg +)")} disabled={size >= SIZE_MAX} onClick={() => zoomBy(1.25)}>
           <ZoomIn size={18} />
         </IconButton>
         <button
           type="button"
-          title="Standardgröße (Strg 0)"
+          title={t("Standardgröße (Strg 0)")}
           onClick={() => setSize(SIZE_DEFAULT)}
           className="w-12 rounded text-center text-sm tabular-nums hover:bg-black/5 dark:hover:bg-white/10"
         >
@@ -260,18 +261,19 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
                 onContextMenu={(e) => {
                   const pages = isSelected ? selection : [p.page];
                   if (!isSelected) select([p.page]);
-                  const what = pages.length === 1 ? `Seite ${pages[0]}` : `${pages.length} Seiten`;
+                  const one = pages.length === 1;
+                  const vars = { page: pages[0] ?? 0, n: pages.length };
                   const last = Math.max(...pages);
                   openContextMenu(e, [
-                    { label: `${what} nach rechts drehen`, icon: RotateCw, onSelect: () => void rotate(90, pages) },
-                    { label: `${what} nach links drehen`, icon: RotateCcw, onSelect: () => void rotate(-90, pages) },
-                    { label: `${what} als neue PDF speichern`, icon: FileOutput, onSelect: () => void extract(pages) },
+                    { label: one ? t("Seite {page} nach rechts drehen", vars) : t("{n} Seiten nach rechts drehen", vars), icon: RotateCw, onSelect: () => void rotate(90, pages) },
+                    { label: one ? t("Seite {page} nach links drehen", vars) : t("{n} Seiten nach links drehen", vars), icon: RotateCcw, onSelect: () => void rotate(-90, pages) },
+                    { label: one ? t("Seite {page} als neue PDF speichern", vars) : t("{n} Seiten als neue PDF speichern", vars), icon: FileOutput, onSelect: () => void extract(pages) },
                     "separator",
-                    { label: "Leere Seite davor einfügen", icon: SquarePlus, onSelect: () => void insertBlank(Math.min(...pages)) },
-                    { label: "Leere Seite danach einfügen", icon: SquarePlus, onSelect: () => void insertBlank(last + 1) },
-                    { label: "Seiten aus Datei danach einfügen", icon: FilePlus2, onSelect: () => void insertFile(last + 1) },
+                    { label: t("Leere Seite davor einfügen"), icon: SquarePlus, onSelect: () => void insertBlank(Math.min(...pages)) },
+                    { label: t("Leere Seite danach einfügen"), icon: SquarePlus, onSelect: () => void insertBlank(last + 1) },
+                    { label: t("Seiten aus Datei danach einfügen"), icon: FilePlus2, onSelect: () => void insertFile(last + 1) },
                     "separator",
-                    { label: `${what} löschen`, icon: Trash2, danger: true, onSelect: () => void remove(pages) },
+                    { label: one ? t("Seite {page} löschen", vars) : t("{n} Seiten löschen", vars), icon: Trash2, danger: true, onSelect: () => void remove(pages) },
                   ]);
                 }}
                 onPointerDown={(e) => {
@@ -284,6 +286,7 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
                 {dropAfter && <div className="absolute top-3 bottom-8 -right-3 w-1 rounded-full bg-brand" />}
                 <div className="flex items-center justify-center" style={{ width: size, height: size * 1.3 }}>
                   <PageView
+                    preview
                     revision={doc.revision}
                     doc={doc.id}
                     page={p.page}
@@ -296,13 +299,13 @@ export function Organizer({ doc }: { doc: OpenDoc }) {
                 </div>
                 <span className={cn("text-xs tabular-nums", isSelected ? "font-semibold text-brand" : "text-muted")}>{p.label ?? p.page}</span>
                 <div className="absolute top-4 right-4 flex gap-1 rounded-md bg-surface/95 p-0.5 opacity-0 shadow group-hover:opacity-100">
-                  <IconButton label="Nach links drehen" className="h-7 w-7" onClick={(e) => (e.stopPropagation(), void rotate(-90, [p.page]))}>
+                  <IconButton label={t("Nach links drehen")} className="h-7 w-7" onClick={(e) => (e.stopPropagation(), void rotate(-90, [p.page]))}>
                     <RotateCcw size={15} />
                   </IconButton>
-                  <IconButton label="Nach rechts drehen" className="h-7 w-7" onClick={(e) => (e.stopPropagation(), void rotate(90, [p.page]))}>
+                  <IconButton label={t("Nach rechts drehen")} className="h-7 w-7" onClick={(e) => (e.stopPropagation(), void rotate(90, [p.page]))}>
                     <RotateCw size={15} />
                   </IconButton>
-                  <IconButton label="Seite löschen" className="h-7 w-7" onClick={(e) => (e.stopPropagation(), void remove([p.page]))}>
+                  <IconButton label={t("Seite löschen")} className="h-7 w-7" onClick={(e) => (e.stopPropagation(), void remove([p.page]))}>
                     <FileX2 size={15} />
                   </IconButton>
                 </div>

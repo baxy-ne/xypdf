@@ -1,6 +1,7 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Eraser, ImageUp, PenLine, Type } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { t } from "@/lib/i18n";
 import { keepDrawing, type MarkKind, type SavedMark, saveMark } from "@/lib/signature";
 import { Modal } from "./Modal";
 import { Button, cn } from "./ui";
@@ -16,7 +17,7 @@ export function SignatureDialog({ kind, onDone, onClose }: { kind: MarkKind; onD
   const [drawn, setDrawn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const title = kind === "signature" ? "Unterschrift erstellen" : "Initialen erstellen";
+  const title = kind === "signature" ? t("Unterschrift erstellen") : t("Initialen erstellen");
 
   // Drawing with mouse, pen or finger.
   useEffect(() => {
@@ -100,7 +101,7 @@ export function SignatureDialog({ kind, onDone, onClose }: { kind: MarkKind; onD
   };
 
   const pickImage = async () => {
-    const picked = await openDialog({ multiple: false, filters: [{ name: "Bilder", extensions: ["png", "jpg", "jpeg"] }] });
+    const picked = await openDialog({ multiple: false, filters: [{ name: t("Bilder"), extensions: ["png", "jpg", "jpeg"] }] });
     if (typeof picked === "string") setImage(picked);
   };
 
@@ -140,25 +141,25 @@ export function SignatureDialog({ kind, onDone, onClose }: { kind: MarkKind; onD
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onClose}>Abbrechen</Button>
+          <Button onClick={onClose}>{t("Abbrechen")}</Button>
           <Button variant="primary" disabled={!ready} onClick={() => void done()}>
-            Übernehmen
+            {t("Übernehmen")}
           </Button>
         </>
       }
     >
       <div className="mb-4 flex gap-1 rounded-lg bg-panel p-1">
-        {tab("draw", "Zeichnen", PenLine)}
-        {tab("type", "Tippen", Type)}
-        {tab("image", "Bild", ImageUp)}
+        {tab("draw", t("Zeichnen"), PenLine)}
+        {tab("type", t("Tippen"), Type)}
+        {tab("image", t("Bild"), ImageUp)}
       </div>
       {way === "draw" && (
         <div>
           <canvas ref={canvas} className="h-44 w-full touch-none rounded-lg border border-line bg-white" style={{ cursor: "crosshair" }} />
           <div className="mt-2 flex items-center justify-between text-xs text-muted">
-            <span>Mit Maus, Stift oder Finger im Feld unterschreiben.</span>
+            <span>{t("Mit Maus, Stift oder Finger im Feld unterschreiben.")}</span>
             <Button variant="ghost" className="h-7" onClick={clear}>
-              <Eraser size={14} /> Löschen
+              <Eraser size={14} /> {t("Löschen")}
             </Button>
           </div>
         </div>
@@ -169,7 +170,7 @@ export function SignatureDialog({ kind, onDone, onClose }: { kind: MarkKind; onD
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={kind === "signature" ? "Vor- und Nachname" : "Initialen"}
+            placeholder={kind === "signature" ? t("Vor- und Nachname") : t("Initialen")}
             className="h-10 rounded-md border border-line bg-surface px-3 outline-none focus:border-brand"
           />
           <div className="flex h-28 items-center justify-center rounded-lg border border-line bg-white text-4xl text-[#0b1f4d]" style={{ fontFamily: '"Segoe Script", "Dancing Script", cursive' }}>
@@ -180,22 +181,26 @@ export function SignatureDialog({ kind, onDone, onClose }: { kind: MarkKind; onD
       {way === "image" && (
         <div className="flex flex-col gap-3 text-sm">
           <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate rounded-md border border-line bg-panel px-3 py-2">{image ?? "Kein Bild gewählt"}</span>
+            <span className="min-w-0 flex-1 truncate rounded-md border border-line bg-panel px-3 py-2">{image ?? t("Kein Bild gewählt")}</span>
             <Button onClick={() => void pickImage()}>
-              <ImageUp size={15} /> Bild wählen
+              <ImageUp size={15} /> {t("Bild wählen")}
             </Button>
           </div>
           <label className="flex cursor-pointer items-start gap-2">
             <input type="checkbox" className="mt-0.5 accent-brand" checked={scan} onChange={(e) => setScan(e.target.checked)} />
             <span>
-              Foto einer Unterschrift auf Papier
-              <span className="block text-xs text-muted">Papier, Schatten und Linien werden entfernt, nur die Tinte bleibt.</span>
+              {t("Foto einer Unterschrift auf Papier")}
+              <span className="block text-xs text-muted">{t("Papier, Schatten und Linien werden entfernt, nur die Tinte bleibt.")}</span>
             </span>
           </label>
         </div>
       )}
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
-      <p className="mt-4 text-xs text-muted">Die {kind === "signature" ? "Unterschrift" : "Initialen"} werden auf diesem Gerät gespeichert und beim nächsten Mal wiederverwendet.</p>
+      <p className="mt-4 text-xs text-muted">
+        {kind === "signature"
+          ? t("Die Unterschrift wird auf diesem Gerät gespeichert und beim nächsten Mal wiederverwendet.")
+          : t("Die Initialen werden auf diesem Gerät gespeichert und beim nächsten Mal wiederverwendet.")}
+      </p>
     </Modal>
   );
 }

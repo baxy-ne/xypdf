@@ -1,7 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { errorText, renderPage } from "@/lib/engine";
+import { t } from "@/lib/i18n";
 import { schedule } from "@/lib/renderQueue";
 import { cn } from "./ui";
+
+/** Pixels of the whole-page picture at most (about 6000 × 4000); deeper zoom adds a tile for the view. */
+const MAX_PIXELS = 24_000_000;
 
 type Props = {
   doc: number;
@@ -15,6 +19,8 @@ type Props = {
   revision?: number;
   /** The scroll container, for visibility. */
   root: HTMLElement | null;
+  /** Thumbnails: the renderer's faster low-detail mode. */
+  preview?: boolean;
   className?: string;
   onVisible?: (page: number, ratio: number) => void;
   /** Interactive layers over the page (form fields, Fill & Sign, editing), in CSS pixels = points × zoom.
@@ -26,7 +32,7 @@ type Props = {
  * One page: a placeholder of the right size that renders its picture when it comes near the
  * view, at exactly one canvas pixel per device pixel, and lets it go again far out of view.
  */
-export function PageView({ doc, page, width, height, zoom, revision = 0, root, className, onVisible, children }: Props) {
+export function PageView({ doc, page, width, height, zoom, revision = 0, root, className, onVisible, children, preview = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(false);
@@ -36,7 +42,12 @@ export function PageView({ doc, page, width, height, zoom, revision = 0, root, c
   const cssWidth = Math.max(1, Math.round(width * zoom));
   const cssHeight = Math.max(1, Math.round(height * zoom));
   const dpr = window.devicePixelRatio || 1;
-  const scale = zoom * dpr;
+  // The whole page is drawn at most at MAX_PIXELS; deeper in, a sharp tile covers what is in view.
+  const fullScale = zoom * dpr;
+  const scale = Math.min(fullScale, Math.sqrt(MAX_PIXELS / Math.max(1, width * height)));
+  const deep = fullScale > scale * 1.05;
+  const detail = useRef<HTMLCanvasElement>(null);
+  const [detailBox, setDetailBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const want = `${scale}|${revision}`;
 
   // Near the view (two screens around it): keep a picture. In view: report how much shows.
@@ -77,7 +88,7 @@ export function PageView({ doc, page, width, height, zoom, revision = 0, root, c
       cancel = schedule(async () => {
         if (!alive) return;
         try {
-          const raster = await renderPage(doc, page, scale);
+          const raster = await renderPage(doc, page, scale, { preview });
           const c = canvas.current;
           if (!alive || !c) return;
           c.width = raster.width;
@@ -97,6 +108,60 @@ export function PageView({ doc, page, width, height, zoom, revision = 0, root, c
     };
   }, [near, inView, scale, want, doc, page, rendered]);
 
+  // Deep zoom: render the part of the page in view (and a margin) at full sharpness, again
+  // after scrolling settles.
+  useEffect(() => {
+    if (!deep || !inView || !root) {
+      setDetailBox(null);
+      return;
+    }
+    let alive = true;
+    let cancel = () => {};
+    let timer = 0;
+    const update = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const el = box.current;
+        if (!el || !alive) return;
+        const p = el.getBoundingClientRect();
+        const r = root.getBoundingClientRect();
+        const margin = 0.25;
+        const left = Math.max(0, r.left - p.left - r.width * margin);
+        const top = Math.max(0, r.top - p.top - r.height * margin);
+        const right = Math.min(p.width, r.right - p.left + r.width * margin);
+        const bottom = Math.min(p.height, r.bottom - p.top + r.height * margin);
+        if (right <= left || bottom <= top) return;
+        const tile: [number, number, number, number] = [
+          Math.floor(left * dpr),
+          Math.floor(top * dpr),
+          Math.max(1, Math.ceil((right - left) * dpr)),
+          Math.max(1, Math.ceil((bottom - top) * dpr)),
+        ];
+        cancel();
+        cancel = schedule(async () => {
+          const raster = await renderPage(doc, page, fullScale, { tile });
+          if (!alive) return;
+          setDetailBox({ left: tile[0] / dpr, top: tile[1] / dpr, width: raster.width / dpr, height: raster.height / dpr });
+          requestAnimationFrame(() => {
+            const c = detail.current;
+            if (!c || !alive) return;
+            c.width = raster.width;
+            c.height = raster.height;
+            c.getContext("2d")?.putImageData(raster.data, 0, 0);
+          });
+        }, true);
+      }, 150);
+    };
+    update();
+    root.addEventListener("scroll", update, { passive: true });
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      cancel();
+      root.removeEventListener("scroll", update);
+    };
+  }, [deep, inView, root, doc, page, fullScale, dpr, revision]);
+
   return (
     <div
       ref={box}
@@ -106,10 +171,17 @@ export function PageView({ doc, page, width, height, zoom, revision = 0, root, c
     >
       {/* Drawn at device pixels, shown at CSS pixels: no scaling, no blur. */}
       <canvas ref={canvas} className="page absolute inset-0 h-full w-full" />
+      {deep && detailBox && (
+        <canvas
+          ref={detail}
+          className="page pointer-events-none absolute"
+          style={{ left: detailBox.left, top: detailBox.top, width: detailBox.width, height: detailBox.height }}
+        />
+      )}
       {typeof children === "function" ? children(near) : children}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-danger">
-          Seite {page} konnte nicht dargestellt werden: {error}
+          {t("Seite {page} konnte nicht dargestellt werden: {error}", { page, error })}
         </div>
       )}
     </div>

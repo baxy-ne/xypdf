@@ -153,7 +153,9 @@ pub fn path_search() -> Option<PathBuf> {
 fn install_search() -> Option<PathBuf> {
     #[cfg(windows)]
     {
-        path_search_in(["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|d| PathBuf::from(d).join("Tesseract-OCR")))
+        path_search_in(
+            ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|d| PathBuf::from(d).join("Tesseract-OCR")),
+        )
     }
     #[cfg(not(windows))]
     {

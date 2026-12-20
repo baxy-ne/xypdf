@@ -6,7 +6,8 @@
   "license": "MIT OR Apache-2.0",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/check-i18n.mjs && tsc -b && vite build",
+    "i18n:check": "node scripts/check-i18n.mjs",
     "typecheck": "tsc -b",
     "tauri": "tauri",
     "licenses": "node scripts/third-party-licenses.mjs"

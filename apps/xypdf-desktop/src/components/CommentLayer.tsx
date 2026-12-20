@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { authorArgs } from "@/lib/author";
 import { askText } from "@/lib/dialogs";
+import { t } from "@/lib/i18n";
 import { type Tool, useDocs } from "@/lib/store";
 
 export type CommentStyle = { color: string; width: number; stamp: string };
@@ -34,27 +35,27 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
 
   /** A link over `rect`: a web address, or a page of this document. */
   const addLink = async (rect: [number, number, number, number]) => {
-    const target = await askText({ title: "Link hinzufügen", message: "Webadresse (z. B. https://…) oder Seitenzahl in diesem Dokument:", ok: "Hinzufügen", placeholder: "https://" });
+    const target = await askText({ title: t("Link hinzufügen"), message: t("Webadresse (z. B. https://…) oder Seitenzahl in diesem Dokument:"), ok: t("Hinzufügen"), placeholder: "https://" });
     if (!target?.trim()) return;
-    const t = target.trim();
-    const page_ = /^\d+$/.test(t) ? Number(t) : null;
-    await edit(doc, "link_add", { page, rect, ...(page_ ? { to_page: page_ } : { url: /^[a-z]+:/i.test(t) ? t : `https://${t}` }) });
+    const value = target.trim();
+    const page_ = /^\d+$/.test(value) ? Number(value) : null;
+    await edit(doc, "link_add", { page, rect, ...(page_ ? { to_page: page_ } : { url: /^[a-z]+:/i.test(value) ? value : `https://${value}` }) });
   };
 
   /** A new form field of `type` over `rect`; list fields ask for their entries first. */
   const addField = async (type: string, rect: [number, number, number, number]) => {
     const args: Record<string, unknown> = { page, rect, type };
     if (type === "combo" || type === "list") {
-      const items = await askText({ title: "Einträge", message: "Einträge der Liste, mit Komma getrennt:", ok: "Hinzufügen", placeholder: "Ja, Nein, Vielleicht" });
+      const items = await askText({ title: t("Einträge"), message: t("Einträge der Liste, mit Komma getrennt:"), ok: t("Hinzufügen"), placeholder: t("Ja, Nein, Vielleicht") });
       if (items === null) return;
       args.options = items.split(",").map((s) => s.trim()).filter(Boolean);
     }
     if (type === "radio") {
-      const group = await askText({ title: "Optionsfeld", message: "Name der Gruppe (Optionsfelder einer Gruppe schließen sich gegenseitig aus). Leer lassen für eine neue Gruppe:", ok: "Hinzufügen", placeholder: "Gruppe1" });
+      const group = await askText({ title: t("Optionsfeld"), message: t("Name der Gruppe (Optionsfelder einer Gruppe schließen sich gegenseitig aus). Leer lassen für eine neue Gruppe:"), ok: t("Hinzufügen"), placeholder: t("Gruppe1") });
       if (group === null) return;
       if (group.trim()) args.group = group.trim();
     }
-    if (type === "button") args.caption = "Schaltfläche";
+    if (type === "button") args.caption = t("Schaltfläche");
     await edit(doc, "form_add_field", args);
   };
 
@@ -174,7 +175,7 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
           <textarea
             autoFocus
             value={draft.text}
-            placeholder={draft.type === "note" ? "Notiz schreiben …" : "Text eingeben …"}
+            placeholder={draft.type === "note" ? t("Notiz schreiben …") : t("Text eingeben …")}
             onChange={(e) => setDraft({ ...draft, text: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Escape") setDraft(null);
@@ -185,10 +186,10 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
           />
           <div className="flex gap-1">
             <button type="button" className="h-7 rounded bg-brand px-2 text-xs text-white" onClick={() => finishText(draft)}>
-              Übernehmen (Strg Enter)
+              {t("Übernehmen (Strg+Enter)")}
             </button>
             <button type="button" className="h-7 rounded border border-line bg-surface px-2 text-xs" onClick={() => setDraft(null)}>
-              Abbrechen
+              {t("Abbrechen")}
             </button>
           </div>
         </div>

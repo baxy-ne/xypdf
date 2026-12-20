@@ -4,6 +4,7 @@ import { tempDir } from "@tauri-apps/api/path";
 import { Download, ExternalLink, FileText, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { askText } from "@/lib/dialogs";
 import { tool } from "@/lib/engine";
+import { t } from "@/lib/i18n";
 import { useToolData } from "@/lib/pageData";
 import { type OpenDoc, useDocs } from "@/lib/store";
 import { openContextMenu } from "./ContextMenu";
@@ -36,7 +37,7 @@ export function Attachments({ doc }: { doc: OpenDoc }) {
     else await openPath(path);
   };
   const describe = async (a: Attachment) => {
-    const text = await askText({ title: "Beschreibung", message: `Beschreibung für „${a.name}“:`, ok: "Übernehmen", placeholder: a.description ?? "" });
+    const text = await askText({ title: t("Beschreibung"), message: t("Beschreibung für „{name}“:", { name: a.name }), ok: t("Übernehmen"), placeholder: a.description ?? "" });
     if (text !== null) await edit(doc.id, "attachment_edit", { key: a.key, description: text });
   };
   const kb = (b: number | null) => (b === null ? "" : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`);
@@ -44,9 +45,9 @@ export function Attachments({ doc }: { doc: OpenDoc }) {
   return (
     <div className="flex flex-col gap-1 px-2">
       <Button variant="ghost" className="mb-1 h-8 justify-start px-2" onClick={() => void add()}>
-        <Paperclip size={15} /> Datei anhängen
+        <Paperclip size={15} /> {t("Datei anhängen")}
       </Button>
-      {list.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted">Keine Anhänge.</p>}
+      {list.length === 0 && <p className="px-2 py-6 text-center text-sm text-muted">{t("Keine Anhänge.")}</p>}
       {list.map((a) => (
         <div
           key={a.key}
@@ -54,11 +55,11 @@ export function Attachments({ doc }: { doc: OpenDoc }) {
           onDoubleClick={() => void view(a)}
           onContextMenu={(e) =>
             openContextMenu(e, [
-              { label: "Öffnen", icon: ExternalLink, onSelect: () => void view(a) },
-              { label: "Speichern unter …", icon: Download, onSelect: () => void saveAs(a) },
-              { label: "Beschreibung …", icon: Pencil, onSelect: () => void describe(a) },
+              { label: t("Öffnen"), icon: ExternalLink, onSelect: () => void view(a) },
+              { label: t("Speichern unter …"), icon: Download, onSelect: () => void saveAs(a) },
+              { label: t("Beschreibung …"), icon: Pencil, onSelect: () => void describe(a) },
               "separator",
-              { label: "Löschen", icon: Trash2, danger: true, onSelect: () => void edit(doc.id, "attachment_delete", { name: a.name }) },
+              { label: t("Löschen"), icon: Trash2, danger: true, onSelect: () => void edit(doc.id, "attachment_delete", { name: a.name }) },
             ])
           }
         >
@@ -72,7 +73,7 @@ export function Attachments({ doc }: { doc: OpenDoc }) {
               {a.description ? ` · ${a.description}` : ""}
             </span>
           </span>
-          <button type="button" title="Speichern unter" className="opacity-0 group-hover:opacity-100" onClick={() => void saveAs(a)}>
+          <button type="button" title={t("Speichern unter")} className="opacity-0 group-hover:opacity-100" onClick={() => void saveAs(a)}>
             <Download size={14} />
           </button>
         </div>

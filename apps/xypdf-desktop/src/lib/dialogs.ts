@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { t } from "./i18n";
 
 export type DialogButton = { id: string; label: string; primary?: boolean; danger?: boolean };
 
@@ -32,7 +33,7 @@ export async function askText(options: { title: string; message: string; ok: str
     message: options.message,
     input: { password: options.password, placeholder: options.placeholder, error: options.error },
     buttons: [
-      { id: "cancel", label: "Abbrechen" },
+      { id: "cancel", label: t("Abbrechen") },
       { id: "ok", label: options.ok, primary: true },
     ],
   });

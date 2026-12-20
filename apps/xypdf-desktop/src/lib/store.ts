@@ -2,6 +2,7 @@ import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { create } from "zustand";
 import { ask, askText } from "./dialogs";
 import { closeDocument, type DocInfo, type DocSummary, errorText, openDocument, type PageInfo, tool } from "./engine";
+import { t } from "./i18n";
 
 export type Mode = "read" | "organize" | "fill" | "edit" | "comment" | "redact" | "form";
 
@@ -101,7 +102,7 @@ const HISTORY_MAX = 100;
 
 const RECENT_KEY = "xypdf.recent";
 const RECENT_MAX = 12;
-const PDF_FILTER = [{ name: "PDF-Dokument", extensions: ["pdf"] }];
+const PDF_FILTER = [{ name: t("PDF-Dokument"), extensions: ["pdf"] }];
 
 function loadRecent(): string[] {
   try {
@@ -154,16 +155,16 @@ async function openWithPassword(path: string): Promise<DocInfo> {
     } catch (e) {
       // The engine's own (English) message, before translation.
       if (!/protected by a password|password is incorrect/i.test(String(e))) throw e;
-      if (password !== undefined) error = "Das Passwort ist falsch. Bitte noch einmal versuchen.";
+      if (password !== undefined) error = t("Das Passwort ist falsch. Bitte noch einmal versuchen.");
       const answer = await askText({
-        title: "Passwort erforderlich",
-        message: `„${fileName(path)}“ ist mit einem Passwort geschützt.`,
-        ok: "Öffnen",
+        title: t("Passwort erforderlich"),
+        message: t("„{name}“ ist mit einem Passwort geschützt.", { name: fileName(path) }),
+        ok: t("Öffnen"),
         password: true,
-        placeholder: "Passwort",
+        placeholder: t("Passwort"),
         error,
       });
-      if (answer === null) throw new Error("Öffnen abgebrochen");
+      if (answer === null) throw new Error(t("Öffnen abgebrochen"));
       password = answer;
     }
   }
@@ -262,8 +263,8 @@ export const useDocs = create<State>()((set, get) => {
             leave();
             set((s) => ({ docs: [...s.docs, doc], activeId: doc.id, recent: remember(s.recent, path) }));
           } catch (e) {
-            if (errorText(e) === "Öffnen abgebrochen") return;
-            throw new Error(`„${fileName(path)}“ konnte nicht geöffnet werden: ${errorText(e)}`);
+            if (errorText(e) === t("Öffnen abgebrochen")) return;
+            throw new Error(t("„{name}“ konnte nicht geöffnet werden: {error}", { name: fileName(path), error: errorText(e) }));
           }
         });
       }
@@ -274,12 +275,12 @@ export const useDocs = create<State>()((set, get) => {
       if (!doc) return true;
       if (doc.dirty) {
         const choice = await ask({
-          title: "Änderungen speichern?",
-          message: `„${doc.name}“ wurde geändert. Sollen die Änderungen gespeichert werden?`,
+          title: t("Änderungen speichern?"),
+          message: t("„{name}“ wurde geändert. Sollen die Änderungen gespeichert werden?", { name: doc.name }),
           buttons: [
-            { id: "save", label: "Speichern", primary: true },
-            { id: "discard", label: "Nicht speichern" },
-            { id: "cancel", label: "Abbrechen" },
+            { id: "save", label: t("Speichern"), primary: true },
+            { id: "discard", label: t("Nicht speichern") },
+            { id: "cancel", label: t("Abbrechen") },
           ],
         });
         if (choice === "cancel" || choice === null) return false;

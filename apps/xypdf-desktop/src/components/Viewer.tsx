@@ -28,6 +28,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { t, tc } from "@/lib/i18n";
 import { showAllTools, showDialog } from "@/lib/ui";
 import { openSearch } from "@/lib/search";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -220,11 +221,11 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
-        <IconButton label={sidebar ? "Seitenleiste ausblenden" : "Seitenleiste einblenden"} onClick={() => setSidebar((v) => !v)}>
+        <IconButton label={sidebar ? t("Seitenleiste ausblenden") : t("Seitenleiste einblenden")} onClick={() => setSidebar((v) => !v)}>
           <PanelLeft size={18} />
         </IconButton>
         <DocActions doc={doc} />
-        <IconButton label="Vorherige Seite" disabled={doc.page <= 1} onClick={() => goTo(doc.page - 1)}>
+        <IconButton label={t("Vorherige Seite")} disabled={doc.page <= 1} onClick={() => goTo(doc.page - 1)}>
           <ChevronLeft size={18} />
         </IconButton>
         <form
@@ -236,45 +237,45 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           }}
         >
           <input
-            aria-label="Seite"
+            aria-label={t("Seite")}
             value={pageInput}
             onChange={(e) => setPageInput(e.target.value)}
             onFocus={(e) => e.target.select()}
             className="h-7 w-12 rounded border border-line bg-surface text-center tabular-nums outline-none focus:border-brand"
           />
-          <span className="text-muted tabular-nums">von {doc.pages.length}</span>
+          <span className="text-muted tabular-nums">{t("von {n}", { n: doc.pages.length })}</span>
         </form>
-        <IconButton label="Nächste Seite" disabled={doc.page >= doc.pages.length} onClick={() => goTo(doc.page + 1)}>
+        <IconButton label={t("Nächste Seite")} disabled={doc.page >= doc.pages.length} onClick={() => goTo(doc.page + 1)}>
           <ChevronRight size={18} />
         </IconButton>
         <div className="mx-2 h-5 w-px bg-line" />
-        <IconButton label="Verkleinern (Strg −)" disabled={doc.zoom <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
+        <IconButton label={t("Verkleinern (Strg −)")} disabled={doc.zoom <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
           <ZoomOut size={18} />
         </IconButton>
         <span className="w-14 text-center text-sm tabular-nums">{Math.round(doc.zoom * 100)} %</span>
-        <IconButton label="Vergrößern (Strg +)" disabled={doc.zoom >= ZOOM_MAX} onClick={() => zoomBy(1)}>
+        <IconButton label={t("Vergrößern (Strg +)")} disabled={doc.zoom >= ZOOM_MAX} onClick={() => zoomBy(1)}>
           <ZoomIn size={18} />
         </IconButton>
         <IconButton
-          label="An Breite anpassen (Strg 0)"
+          label={t("An Breite anpassen (Strg 0)")}
           className={cn(doc.fitWidth && !doc.fitPage && "bg-brand-soft text-brand")}
           onClick={() => update(doc.id, { fitWidth: true, fitPage: false })}
         >
           <MoveHorizontal size={18} />
         </IconButton>
-        <IconButton label="Ganze Seite (Strg 9)" className={cn(doc.fitPage && "bg-brand-soft text-brand")} onClick={() => update(doc.id, { fitWidth: true, fitPage: true })}>
+        <IconButton label={t("Ganze Seite (Strg 9)")} className={cn(doc.fitPage && "bg-brand-soft text-brand")} onClick={() => update(doc.id, { fitWidth: true, fitPage: true })}>
           <Maximize size={18} />
         </IconButton>
-        <IconButton label={doc.spread ? "Eine Seite" : "Zwei Seiten nebeneinander"} className={cn(doc.spread && "bg-brand-soft text-brand")} onClick={() => update(doc.id, { spread: !doc.spread })}>
+        <IconButton label={doc.spread ? t("Eine Seite") : t("Zwei Seiten nebeneinander")} className={cn(doc.spread && "bg-brand-soft text-brand")} onClick={() => update(doc.id, { spread: !doc.spread })}>
           <BookOpen size={18} />
         </IconButton>
-        <IconButton label="Seite drehen" onClick={() => void edit(doc.id, "page_rotate", { pages: [doc.page], degrees: 90 })}>
+        <IconButton label={t("Seite drehen")} onClick={() => void edit(doc.id, "page_rotate", { pages: [doc.page], degrees: 90 })}>
           <RotateCw size={18} />
         </IconButton>
-        <IconButton label="Suchen (Strg F)" onClick={() => openSearch(doc.id)}>
+        <IconButton label={t("Suchen (Strg F)")} onClick={() => openSearch(doc.id)}>
           <Search size={18} />
         </IconButton>
-        <IconButton label="Drucken (Strg P)" onClick={() => showDialog("print")}>
+        <IconButton label={t("Drucken (Strg P)")} onClick={() => showDialog("print")}>
           <Printer size={18} />
         </IconButton>
         <Button
@@ -283,23 +284,23 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             openContextMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => {}, stopPropagation: () => {} }, [
-              { label: "Drucken …", icon: Printer, onSelect: () => showDialog("print") },
-              { label: "Exportieren (Word, Bilder …)", icon: FileDown, onSelect: () => showDialog("export") },
-              { label: "Wasserzeichen, Kopf-/Fußzeile, Hintergrund …", icon: Stamp, onSelect: () => showDialog("design") },
-              { label: "Dateigröße verkleinern …", icon: Minimize2, onSelect: () => showDialog("compress") },
-              { label: "Text erkennen (OCR) …", icon: ScanText, onSelect: () => showDialog("ocr") },
-              { label: "Mit älterer Version vergleichen …", icon: GitCompare, onSelect: () => showDialog("compare") },
+              { label: t("Drucken …"), icon: Printer, onSelect: () => showDialog("print") },
+              { label: t("Exportieren (Word, Bilder …)"), icon: FileDown, onSelect: () => showDialog("export") },
+              { label: t("Wasserzeichen, Kopf-/Fußzeile, Hintergrund …"), icon: Stamp, onSelect: () => showDialog("design") },
+              { label: t("Dateigröße verkleinern …"), icon: Minimize2, onSelect: () => showDialog("compress") },
+              { label: t("Text erkennen (OCR) …"), icon: ScanText, onSelect: () => showDialog("ocr") },
+              { label: t("Mit älterer Version vergleichen …"), icon: GitCompare, onSelect: () => showDialog("compare") },
               "separator",
-              { label: "Mit Passwort schützen …", icon: Lock, onSelect: () => showDialog("protect") },
-              { label: "Digital signieren …", icon: ShieldCheck, onSelect: () => showDialog("sign") },
+              { label: t("Mit Passwort schützen …"), icon: Lock, onSelect: () => showDialog("protect") },
+              { label: t("Digital signieren …"), icon: ShieldCheck, onSelect: () => showDialog("sign") },
               "separator",
-              { label: "Dokumenteigenschaften …", icon: FileText, onSelect: () => showDialog("properties") },
-              { label: "Alle Werkzeuge …", icon: Wrench, onSelect: () => showAllTools() },
-              { label: "Tastenkürzel (F1)", icon: Keyboard, onSelect: () => showDialog("shortcuts") },
+              { label: t("Dokumenteigenschaften …"), icon: FileText, onSelect: () => showDialog("properties") },
+              { label: t("Alle Werkzeuge …"), icon: Wrench, onSelect: () => showAllTools() },
+              { label: t("Tastenkürzel (F1)"), icon: Keyboard, onSelect: () => showDialog("shortcuts") },
             ]);
           }}
         >
-          <Wrench size={16} /> Werkzeuge <ChevronDown size={14} />
+          <Wrench size={16} /> {t("Werkzeuge")} <ChevronDown size={14} />
         </Button>
         <div className="flex-1" />
         <ModeBar doc={doc} />
@@ -326,16 +327,16 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
             <div className="flex shrink-0 gap-1 border-b border-line p-1.5">
               {(
                 [
-                  ["pages", "Seiten", Files],
-                  ["bookmarks", "Lesez.", Bookmark],
-                  ["attachments", "Anhänge", Paperclip],
-                  ["layers", "Ebenen", LayersIcon],
+                  ["pages", t("Seiten"), Files],
+                  ["bookmarks", t("Lesez."), Bookmark],
+                  ["attachments", t("Anhänge"), Paperclip],
+                  ["layers", t("Ebenen"), LayersIcon],
                 ] as const
               ).map(([tab, label, Icon]) => (
                 <button
                   key={tab}
                   type="button"
-                  title={tab === "bookmarks" ? "Lesezeichen" : label}
+                  title={tab === "bookmarks" ? t("Lesezeichen") : label}
                   onClick={() => setSideTab(tab)}
                   className={cn("flex flex-1 flex-col items-center gap-0.5 rounded-md py-1 text-[10px]", sideTab === tab ? "bg-surface font-medium text-brand shadow-sm" : "text-muted hover:text-ink")}
                 >
@@ -358,6 +359,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                   className="flex flex-col items-center gap-1.5 rounded-md p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <PageView
+                    preview
                     revision={doc.revision}
                     doc={doc.id}
                     page={p.page}
@@ -384,14 +386,14 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           onContextMenu={(e) => {
             const page = Number((e.target as HTMLElement).closest<HTMLElement>("[data-page]")?.dataset.page ?? doc.page);
             openContextMenu(e, [
-              { label: `Seite ${page} nach rechts drehen`, icon: RotateCw, onSelect: () => void edit(doc.id, "page_rotate", { pages: [page], degrees: 90 }) },
-              { label: `Seite ${page} nach links drehen`, icon: RotateCcw, onSelect: () => void edit(doc.id, "page_rotate", { pages: [page], degrees: -90 }) },
+              { label: t("Seite {page} nach rechts drehen", { page }), icon: RotateCw, onSelect: () => void edit(doc.id, "page_rotate", { pages: [page], degrees: 90 }) },
+              { label: t("Seite {page} nach links drehen", { page }), icon: RotateCcw, onSelect: () => void edit(doc.id, "page_rotate", { pages: [page], degrees: -90 }) },
               "separator",
-              { label: "Seiten organisieren", icon: LayoutGrid, onSelect: () => update(doc.id, { mode: "organize", selection: [page] }) },
+              { label: t("Seiten organisieren"), icon: LayoutGrid, onSelect: () => update(doc.id, { mode: "organize", selection: [page] }) },
               "separator",
-              { label: "Vergrößern", icon: ZoomIn, onSelect: () => zoomBy(1) },
-              { label: "Verkleinern", icon: ZoomOut, onSelect: () => zoomBy(-1) },
-              { label: "An Breite anpassen", icon: MoveHorizontal, onSelect: () => update(doc.id, { fitWidth: true }) },
+              { label: t("Vergrößern"), icon: ZoomIn, onSelect: () => zoomBy(1) },
+              { label: tc("zoom", "Verkleinern"), icon: ZoomOut, onSelect: () => zoomBy(-1) },
+              { label: t("An Breite anpassen"), icon: MoveHorizontal, onSelect: () => update(doc.id, { fitWidth: true }) },
             ]);
           }}
         >

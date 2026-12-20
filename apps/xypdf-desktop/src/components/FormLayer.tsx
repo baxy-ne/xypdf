@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "@/lib/i18n";
 import type { FieldOption, FormField, Rect } from "@/lib/pageData";
 import { useDocs } from "@/lib/store";
 import { cn } from "./ui";
@@ -106,7 +107,7 @@ export function FormLayer({ doc, widgets, zoom }: { doc: number; widgets: Placed
           case "signature":
             return (
               <div key={key} title={title} className="form-widget pointer-events-none absolute flex items-center justify-center text-brand" style={style}>
-                <span style={{ fontSize: 11 * zoom }}>Unterschriftsfeld</span>
+                <span style={{ fontSize: 11 * zoom }}>{t("Unterschriftsfeld")}</span>
               </div>
             );
           default:

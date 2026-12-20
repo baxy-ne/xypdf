@@ -22,6 +22,7 @@ import { clearSelection, selectedText } from "./lib/text";
 import { useActiveDoc, useDocs } from "./lib/store";
 import { openSearch } from "./lib/search";
 import { checkForUpdate, useUpdates } from "./lib/updater";
+import { t } from "@/lib/i18n";
 
 const isPdf = (path: string) => path.toLowerCase().endsWith(".pdf");
 
@@ -39,7 +40,7 @@ export function App() {
   const runHomeAction = async (action: HomeAction) => {
     if ("combine" in action) return setCombining([]);
     if ("allTools" in action) return showAllTools();
-    const picked = await openDialog({ multiple: false, filters: [{ name: "PDF-Dokumente", extensions: ["pdf"] }] });
+    const picked = await openDialog({ multiple: false, filters: [{ name: t("PDF-Dokumente"), extensions: ["pdf"] }] });
     if (typeof picked !== "string") return;
     await open([picked]);
     const id = useDocs.getState().activeId;
@@ -49,7 +50,7 @@ export function App() {
   };
 
   const pickFiles = useCallback(async () => {
-    const picked = await openDialog({ multiple: true, directory: false, filters: [{ name: "PDF-Dokumente", extensions: ["pdf"] }] });
+    const picked = await openDialog({ multiple: true, directory: false, filters: [{ name: t("PDF-Dokumente"), extensions: ["pdf"] }] });
     if (picked) await open(Array.isArray(picked) ? picked : [picked]);
   }, [open]);
 
@@ -146,14 +147,14 @@ export function App() {
       if (!dirty.length) return;
       e.preventDefault();
       const choice = await ask({
-        title: "Ungespeicherte Änderungen",
+        title: t("Ungespeicherte Änderungen"),
         message:
           dirty.length === 1
-            ? `„${dirty[0]?.name}“ hat ungespeicherte Änderungen. Trotzdem beenden?`
-            : `${dirty.length} Dokumente haben ungespeicherte Änderungen. Trotzdem beenden?`,
+            ? t("„{name}“ hat ungespeicherte Änderungen. Trotzdem beenden?", { name: dirty[0]?.name ?? "" })
+            : t("{n} Dokumente haben ungespeicherte Änderungen. Trotzdem beenden?", { n: dirty.length }),
         buttons: [
-          { id: "quit", label: "Beenden ohne Speichern", danger: true },
-          { id: "cancel", label: "Abbrechen", primary: true },
+          { id: "quit", label: t("Beenden ohne Speichern"), danger: true },
+          { id: "cancel", label: t("Abbrechen"), primary: true },
         ],
       });
       if (choice === "quit") await window.destroy();
@@ -191,8 +192,8 @@ export function App() {
         <button
           type="button"
           onClick={() => activate(null)}
-          aria-label="Start"
-          title="Start"
+          aria-label={t("Start")}
+          title={t("Start")}
           className={cn("flex w-11 items-center justify-center", activeId === null ? "bg-surface" : "hover:bg-black/5 dark:hover:bg-white/5")}
         >
           {activeId === null ? <Logo size={20} /> : <HomeIcon size={17} />}
@@ -215,9 +216,9 @@ export function App() {
             >
               <FileText size={15} className="shrink-0 text-danger" />
               <span className="min-w-0 flex-1 truncate">{d.name}</span>
-              {d.dirty && <span className="h-2 w-2 shrink-0 rounded-full bg-brand group-hover:hidden" title="Ungespeicherte Änderungen" />}
+              {d.dirty && <span className="h-2 w-2 shrink-0 rounded-full bg-brand group-hover:hidden" title={t("Ungespeicherte Änderungen")} />}
               <IconButton
-                label="Schließen (Strg W)"
+                label={t("Schließen (Strg+W)")}
                 className="h-6 w-6 opacity-0 group-hover:opacity-100 group-aria-selected:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -229,17 +230,17 @@ export function App() {
             </div>
           ))}
           <button type="button" onClick={() => void pickFiles()} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
-            <FolderOpen size={15} /> Öffnen
+            <FolderOpen size={15} /> {t("Öffnen")}
           </button>
           <button type="button" onClick={() => setCombining([])} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
-            <Combine size={15} /> Zusammenfügen
+            <Combine size={15} /> {t("Zusammenfügen")}
           </button>
           <button type="button" onClick={() => showAllTools()} className="flex items-center gap-1.5 px-3 text-sm text-muted hover:text-ink">
-            <Wrench size={15} /> Alle Werkzeuge
+            <Wrench size={15} /> {t("Alle Werkzeuge")}
           </button>
         </div>
-        {busy > 0 && <Loader2 size={16} className="my-auto mr-2 animate-spin text-brand" aria-label="Arbeitet …" />}
-        <IconButton label="Einstellungen" className="my-auto" onClick={() => setSettings(true)}>
+        {busy > 0 && <Loader2 size={16} className="my-auto mr-2 animate-spin text-brand" aria-label={t("Arbeitet …")} />}
+        <IconButton label={t("Einstellungen")} className="my-auto" onClick={() => setSettings(true)}>
           <SettingsIcon size={17} />
         </IconButton>
       </header>
@@ -247,7 +248,7 @@ export function App() {
       {error && (
         <div role="alert" className="flex items-center gap-3 border-b border-line bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-4 py-2 text-sm">
           <span className="flex-1">{error}</span>
-          <IconButton label="Meldung schließen" onClick={dismissError}>
+          <IconButton label={t("Meldung schließen")} onClick={dismissError}>
             <X size={16} />
           </IconButton>
         </div>
@@ -271,7 +272,7 @@ export function App() {
 
       {dragging && (
         <div className="pointer-events-none fixed inset-2 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-brand bg-brand-soft/80 text-lg font-medium text-brand">
-          PDF loslassen zum Öffnen
+          {t("PDF loslassen zum Öffnen")}
         </div>
       )}
       <UpdateCard />

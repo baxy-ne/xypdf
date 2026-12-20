@@ -3,6 +3,7 @@ import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw, X } from "lucide-react";
 import { useEffect } from "react";
 import { applyTheme, currentTheme, setAuthor, type Theme, useAuthor } from "@/lib/author";
+import { langSetting, setLang, t } from "@/lib/i18n";
 import { useState as useThemeState } from "react";
 import { type Channel, checkForUpdate, setAutoCheck, setChannel, useUpdates } from "@/lib/updater";
 import { Button, IconButton, Logo } from "./ui";
@@ -22,16 +23,16 @@ async function openLicence(file: string) {
 function statusText(phase: string, version: string | null, error: string) {
   switch (phase) {
     case "checking":
-      return "Suche nach Updates …";
+      return t("Suche nach Updates …");
     case "up-to-date":
-      return "xypdf ist auf dem neuesten Stand.";
+      return t("xypdf ist auf dem neuesten Stand.");
     case "available":
     case "downloading":
-      return `Version ${version} ist verfügbar.`;
+      return t("Version {version} ist verfügbar.", { version: version ?? "" });
     case "installed":
-      return "Update installiert. Starte xypdf neu, um es zu verwenden.";
+      return t("Update installiert. Starte xypdf neu, um es zu verwenden.");
     case "error":
-      return `Die Suche ist fehlgeschlagen: ${error}`;
+      return t("Die Suche ist fehlgeschlagen: {error}", { error });
     default:
       return "";
   }
@@ -41,6 +42,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const { channel, autoCheck, currentVersion, phase, version, error } = useUpdates();
   const author = useAuthor((s) => s.author);
   const [theme, setTheme] = useThemeState<Theme>(currentTheme);
+  const language = langSetting();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -64,9 +66,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 id="settings-title" className="text-base font-semibold">
-            Einstellungen
+            {t("Einstellungen")}
           </h2>
-          <IconButton label="Schließen" onClick={onClose}>
+          <IconButton label={t("Schließen")} onClick={onClose}>
             <X size={18} />
           </IconButton>
         </div>
@@ -76,29 +78,29 @@ export function Settings({ onClose }: { onClose: () => void }) {
             <Logo size={48} />
             <div>
               <div className="text-lg font-semibold">xypdf</div>
-              <div className="text-sm text-muted">Version {currentVersion || "–"}</div>
+              <div className="text-sm text-muted">{t("Version {version}", { version: currentVersion || "–" })}</div>
             </div>
           </div>
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">Dein Name</h3>
+            <h3 className="text-sm font-semibold">{t("Dein Name")}</h3>
             <input
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
-              placeholder="Name für Kommentare und Ausfüllen"
+              placeholder={t("Name für Kommentare und Ausfüllen")}
               className="h-9 rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
             />
-            <p className="text-xs text-muted">Erscheint als Verfasser deiner Kommentare, Markierungen und Unterschriften.</p>
+            <p className="text-xs text-muted">{t("Erscheint als Verfasser deiner Kommentare, Markierungen und Unterschriften.")}</p>
           </section>
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">Darstellung</h3>
+            <h3 className="text-sm font-semibold">{t("Darstellung")}</h3>
             <div className="flex gap-1 rounded-lg bg-panel p-1">
               {(
                 [
-                  ["system", "Wie Windows"],
-                  ["light", "Hell"],
-                  ["dark", "Dunkel"],
+                  ["system", t("Wie Windows")],
+                  ["light", t("Hell")],
+                  ["dark", t("Dunkel")],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -116,12 +118,35 @@ export function Settings({ onClose }: { onClose: () => void }) {
             </div>
           </section>
 
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">{t("Sprache")}</h3>
+            <div className="flex gap-1 rounded-lg bg-panel p-1">
+              {(
+                [
+                  ["system", t("Wie Windows")],
+                  ["de", "Deutsch"],
+                  ["en", "English"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => value !== language && setLang(value)}
+                  className={`flex-1 rounded-md py-1.5 text-sm ${language === value ? "bg-surface font-medium shadow" : "text-muted hover:text-ink"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted">{t("xypdf wird neu geladen, wenn du die Sprache wechselst.")}</p>
+          </section>
+
           <section className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold">Update-Kanal</h3>
+            <h3 className="text-sm font-semibold">{t("Update-Kanal")}</h3>
             {(
               [
-                ["stable", "Stabil", "Geprüfte Versionen. Empfohlen."],
-                ["canary", "Canary", "Neueste Entwicklungsstände, früher, aber weniger erprobt."],
+                ["stable", t("Stabil"), t("Geprüfte Versionen. Empfohlen.")],
+                ["canary", "Canary", t("Neueste Entwicklungsstände, früher, aber weniger erprobt.")],
               ] as const
             ).map(([value, title, hint]) => (
               <label key={value} className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
@@ -134,38 +159,39 @@ export function Settings({ onClose }: { onClose: () => void }) {
             ))}
             {channel === "stable" && currentVersion.includes("-canary") && (
               <p className="text-sm text-muted">
-                Du verwendest eine Canary-Version. Sie bleibt installiert, bis eine neuere stabile Version erscheint.
+                {t("Du verwendest eine Canary-Version. Sie bleibt installiert, bis eine neuere stabile Version erscheint.")}
               </p>
             )}
             <label className="flex cursor-pointer items-center gap-3 text-sm">
               <input type="checkbox" className="accent-brand" checked={autoCheck} onChange={(e) => setAutoCheck(e.target.checked)} />
-              Beim Start automatisch nach Updates suchen
+              {t("Beim Start automatisch nach Updates suchen")}
             </label>
             <div className="flex items-center gap-3">
               <Button onClick={() => void checkForUpdate(true)} disabled={phase === "checking" || phase === "downloading"}>
-                <RefreshCw size={15} className={phase === "checking" ? "animate-spin" : undefined} /> Jetzt suchen
+                <RefreshCw size={15} className={phase === "checking" ? "animate-spin" : undefined} /> {t("Jetzt suchen")}
               </Button>
               <span className="text-sm text-muted">{statusText(phase, version, error)}</span>
             </div>
           </section>
 
           <section className="flex flex-col gap-2 text-sm text-muted">
-            <h3 className="text-sm font-semibold text-ink">Lizenzen</h3>
+            <h3 className="text-sm font-semibold text-ink">{t("Lizenzen")}</h3>
             <p>
-              xypdf ist freie Software unter der MIT- oder Apache-2.0-Lizenz. Es ist ein unabhängiger Fork von PdfCraft
-              (© ArtCraft Team und PdfCraft-Mitwirkende) und enthält Open-Source-Software vieler weiterer Autoren.
+              {t(
+                "xypdf ist freie Software unter der MIT- oder Apache-2.0-Lizenz. Es ist ein unabhängiger Fork von PdfCraft (© ArtCraft Team und PdfCraft-Mitwirkende) und enthält Open-Source-Software vieler weiterer Autoren.",
+              )}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button onClick={() => void openLicence("THIRD-PARTY-LICENSES.txt")}>Open-Source-Lizenzen</Button>
-              <Button onClick={() => void openLicence("NOTICE.txt")}>Hinweise (NOTICE)</Button>
-              <Button onClick={() => void openLicence("LICENSE-MIT.txt")}>Lizenz von xypdf</Button>
+              <Button onClick={() => void openLicence("THIRD-PARTY-LICENSES.txt")}>{t("Open-Source-Lizenzen")}</Button>
+              <Button onClick={() => void openLicence("NOTICE.txt")}>{t("Hinweise (NOTICE)")}</Button>
+              <Button onClick={() => void openLicence("LICENSE-MIT.txt")}>{t("Lizenz von xypdf")}</Button>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => void openUrl(REPO)}>
-                Quellcode auf GitHub
+                {t("Quellcode auf GitHub")}
               </Button>
               <Button variant="ghost" onClick={() => void openUrl(`${REPO}/issues`)}>
-                Problem melden
+                {t("Problem melden")}
               </Button>
             </div>
           </section>

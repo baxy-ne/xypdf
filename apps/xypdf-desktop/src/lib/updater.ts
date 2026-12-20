@@ -4,6 +4,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { type DownloadEvent, Update } from "@tauri-apps/plugin-updater";
 import { create } from "zustand";
 import { errorText } from "./engine";
+import { t } from "./i18n";
 
 export type Channel = "stable" | "canary";
 
@@ -76,7 +77,7 @@ function compare(a: number[], b: number[]): number {
 /** The manifest of the newest release, canaries included (a newer stable release wins). */
 async function newestManifest(): Promise<string | null> {
   const response = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
-  if (!response.ok) throw new Error(`GitHub antwortet mit ${response.status}`);
+  if (!response.ok) throw new Error(t("GitHub antwortet mit {status}", { status: response.status }));
   const releases = (await response.json()) as GitHubRelease[];
   let best: { key: number[]; tag: string } | null = null;
   for (const r of releases) {
