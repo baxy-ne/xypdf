@@ -4,7 +4,7 @@
 
 Every asset xypdf includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (117)
+## In this repository (123)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -125,6 +125,12 @@ Every asset xypdf includes, bundles or uses to build its published material, wit
 | `assets/icons/panel-left.svg` | Lucide icon "panel-left" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-left.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 | `assets/icons/panel-right.svg` | Lucide icon "panel-right" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-right.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 | `assets/app-icon/xypdf-nightly.svg` | xypdf app icon (canary) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original (see assets/app-icon/README.md) | Master artwork for the canary/nightly app icon |
+| `apps/xypdf-desktop/src-tauri/icons/128x128.png` | xypdf app icon (desktop app, 128x128.png) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original, rendered from assets/app-icon/xypdf.svg (tauri icon) | Desktop app window, taskbar and installer icon |
+| `apps/xypdf-desktop/src-tauri/icons/128x128@2x.png` | xypdf app icon (desktop app, 128x128@2x.png) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original, rendered from assets/app-icon/xypdf.svg (tauri icon) | Desktop app window, taskbar and installer icon |
+| `apps/xypdf-desktop/src-tauri/icons/32x32.png` | xypdf app icon (desktop app, 32x32.png) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original, rendered from assets/app-icon/xypdf.svg (tauri icon) | Desktop app window, taskbar and installer icon |
+| `apps/xypdf-desktop/src-tauri/icons/64x64.png` | xypdf app icon (desktop app, 64x64.png) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original, rendered from assets/app-icon/xypdf.svg (tauri icon) | Desktop app window, taskbar and installer icon |
+| `apps/xypdf-desktop/src-tauri/icons/icon.ico` | xypdf app icon (desktop app, icon.ico) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original, rendered from assets/app-icon/xypdf.svg (tauri icon) | Desktop app window, taskbar and installer icon |
+| `apps/xypdf-desktop/src-tauri/icons/icon.png` | xypdf app icon (desktop app, icon.png) | xypdf contributors | MIT OR Apache-2.0 | Contributor-original, rendered from assets/app-icon/xypdf.svg (tauri icon) | Desktop app window, taskbar and installer icon |
 
 ## Compiled in through dependencies (24)
 

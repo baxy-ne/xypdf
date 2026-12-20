@@ -78,7 +78,14 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 - `crates/`: one crate per concern, in layers. Nothing below the UI layer depends on egui, winit, eframe or rfd; `cos`,
   `filters`, `crypt` and `arlington` stay standalone. `crates/engine` and `crates/automation` hold the commands and
   tools the CLI, MCP and UI share.
-- `apps/xypdf` (egui desktop), `apps/xypdf-cli` (CLI + opt-in MCP server), `apps/xypdf-ocr-worker`, `apps/xypdf-web`.
+- `apps/xypdf-desktop`: the new desktop app. `src/` is React + TypeScript (bun, Vite, Tailwind), `src-tauri/` the Tauri
+  shell; it drives the engine through `xypdf-automation` (`tool` command = any tool of `xypdf-cli tools`,
+  `render_page` = raw RGBA for a canvas). German UI first. `bun run build` typechecks and builds the frontend;
+  `bun tauri build --debug --no-bundle` builds a runnable app.
+- `apps/xypdf` (old egui desktop), `apps/xypdf-cli` (CLI + opt-in MCP server), `apps/xypdf-ocr-worker`, `apps/xypdf-web`.
+- Releases: `.github/workflows/release.yml`. A push to `main` with a feat/fix/perf/breaking commit publishes a canary
+  (`vX.Y.Z-canary.N`); "Run workflow" with channel stable publishes `vX.Y.Z`. Versions come from
+  `.github/scripts/version.mjs`; nothing in the repository holds the release version.
 - `parity/`: one entry per user-facing feature (`cargo xtask parity`). Status docs: `ROADMAP.md`, `docs/gaps.md`.
 - `docs/development.md` covers building and the environment variables the app reads.
 - Build on Windows with `CARGO_TARGET_DIR=G:\code\xypdf-target` (drive C is nearly full).

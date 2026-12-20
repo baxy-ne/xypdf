@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "apps/*", "xtask"]
+members = ["crates/*", "apps/xypdf", "apps/xypdf-cli", "apps/xypdf-ocr-worker", "apps/xypdf-web", "apps/xypdf-desktop/src-tauri", "xtask"]
 exclude = ["vendor"]
 default-members = ["crates/*", "apps/xypdf", "apps/xypdf-cli", "xtask"]
 

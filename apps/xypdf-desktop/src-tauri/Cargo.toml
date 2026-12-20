@@ -1,0 +1,38 @@
+﻿[package]
+name = "xypdf-desktop"
+description = "xypdf desktop app: Tauri shell over the xypdf engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "xypdf_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "xypdf-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+xypdf-automation = { workspace = true }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = "2"
+time = { version = "0.3", features = ["formatting"] }
+
+[features]
+# Set by the Tauri CLI for production builds (serves the bundled frontend instead of the dev server).
+custom-protocol = ["tauri/custom-protocol"]
+
+[lints]
+workspace = true

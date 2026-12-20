@@ -44,6 +44,9 @@ See [docs/development.md](docs/development.md) for details and [AGENTS.md](AGENT
 
 ## Credits and licence
 
+The desktop app's release and update design (Tauri updater, stable and canary channels) follows
+[l8db](https://github.com/Leon-Achteresch/l8db) and [l8git](https://github.com/Leon-Achteresch/l8git) by Leon Achteresch.
+
 xypdf is a fork of [PdfCraft](https://github.com/storytold/pdfcraft) by the ArtCraft Team and the PdfCraft
 contributors, whose engine it builds on. xypdf is an independent project and is not made or endorsed by them.
 
