@@ -1,10 +1,21 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { resolveResource } from "@tauri-apps/api/path";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw, X } from "lucide-react";
 import { useEffect } from "react";
 import { type Channel, checkForUpdate, setAutoCheck, setChannel, useUpdates } from "@/lib/updater";
 import { Button, IconButton, Logo } from "./ui";
 
 const REPO = "https://github.com/baxy-ne/xypdf";
+
+/** Opens one of the licence files installed with the app in the default text viewer. */
+async function openLicence(file: string) {
+  try {
+    await openPath(await resolveResource(`licenses/${file}`));
+  } catch {
+    // A build without the bundled files (development): show the repository's copy instead.
+    await openUrl(`${REPO}/blob/main/${file === "THIRD-PARTY-LICENSES.txt" ? "ATTRIBUTION.md" : file.replace(/\.txt$/, "")}`);
+  }
+}
 
 function statusText(phase: string, version: string | null, error: string) {
   switch (phase) {
@@ -99,14 +110,23 @@ export function Settings({ onClose }: { onClose: () => void }) {
           </section>
 
           <section className="flex flex-col gap-2 text-sm text-muted">
-            <h3 className="text-sm font-semibold text-ink">Lizenz</h3>
+            <h3 className="text-sm font-semibold text-ink">Lizenzen</h3>
             <p>
-              xypdf ist freie Software unter der MIT- oder Apache-2.0-Lizenz. Es baut auf der Engine von PdfCraft auf
-              (ArtCraft Team und PdfCraft-Mitwirkende) und ist ein unabhängiges Projekt.
+              xypdf ist freie Software unter der MIT- oder Apache-2.0-Lizenz. Es ist ein unabhängiger Fork von PdfCraft
+              (© ArtCraft Team und PdfCraft-Mitwirkende) und enthält Open-Source-Software vieler weiterer Autoren.
             </p>
-            <div className="flex gap-2 pt-1">
-              <Button onClick={() => void openUrl(REPO)}>Quellcode auf GitHub</Button>
-              <Button onClick={() => void openUrl(`${REPO}/issues`)}>Problem melden</Button>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button onClick={() => void openLicence("THIRD-PARTY-LICENSES.txt")}>Open-Source-Lizenzen</Button>
+              <Button onClick={() => void openLicence("NOTICE.txt")}>Hinweise (NOTICE)</Button>
+              <Button onClick={() => void openLicence("LICENSE-MIT.txt")}>Lizenz von xypdf</Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" onClick={() => void openUrl(REPO)}>
+                Quellcode auf GitHub
+              </Button>
+              <Button variant="ghost" onClick={() => void openUrl(`${REPO}/issues`)}>
+                Problem melden
+              </Button>
             </div>
           </section>
         </div>

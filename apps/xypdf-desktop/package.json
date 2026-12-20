@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "licenses": "node scripts/third-party-licenses.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "The main window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "dialog:allow-open",
@@ -11,7 +13,17 @@
     "opener:allow-open-url",
     "process:allow-restart",
     "core:window:allow-destroy",
-    "opener:allow-open-path",
-    "updater:default"
+    "updater:default",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "$RESOURCE/**"
+        },
+        {
+          "path": "**"
+        }
+      ]
+    }
   ]
 }

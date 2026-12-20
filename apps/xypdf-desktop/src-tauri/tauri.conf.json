@@ -7,7 +7,7 @@
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "bun run build",
+    "beforeBuildCommand": "bun run licenses && bun run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -29,9 +29,20 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi", "appimage", "deb"],
+    "targets": [
+      "nsis",
+      "msi",
+      "appimage",
+      "deb"
+    ],
     "createUpdaterArtifacts": true,
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "publisher": "xypdf contributors",
     "homepage": "https://github.com/baxy-ne/xypdf",
     "copyright": "Copyright (c) 2026 the xypdf contributors; portions (c) 2026 ArtCraft Team and the PdfCraft contributors",
@@ -41,7 +52,9 @@
     "longDescription": "xypdf ist ein schneller, nativer PDF-Reader und -Editor: lesen, organisieren, kommentieren, ausfüllen, signieren und bearbeiten. Lokal, ohne Konto.",
     "fileAssociations": [
       {
-        "ext": ["pdf"],
+        "ext": [
+          "pdf"
+        ],
         "name": "PDF-Dokument",
         "description": "PDF-Dokument",
         "mimeType": "application/pdf",
@@ -51,7 +64,10 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["German", "English"],
+        "languages": [
+          "German",
+          "English"
+        ],
         "displayLanguageSelector": false
       },
       "wix": {
@@ -62,13 +78,24 @@
       "deb": {
         "section": "office"
       }
+    },
+    "resources": {
+      "../../../LICENSE-MIT": "licenses/LICENSE-MIT.txt",
+      "../../../LICENSE-APACHE": "licenses/LICENSE-APACHE.txt",
+      "../../../NOTICE": "licenses/NOTICE.txt",
+      "../../../ATTRIBUTION.md": "licenses/ATTRIBUTION.md",
+      "gen-licenses/third-party-licenses.txt": "licenses/THIRD-PARTY-LICENSES.txt"
     }
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4OUU0N0M5REFBNDFBODEKUldTQkdxVGF5VWVlK05SdmpOSGRMNDdYbEY5VlJNM2hCTm9EQzkvRGkxbHJoMjNpbzJvVUhlRFoK",
-      "endpoints": ["https://github.com/baxy-ne/xypdf/releases/latest/download/latest.json"],
-      "windows": { "installMode": "passive" }
+      "endpoints": [
+        "https://github.com/baxy-ne/xypdf/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

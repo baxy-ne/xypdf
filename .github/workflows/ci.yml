@@ -54,7 +54,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: Frontend for the Tauri build
         working-directory: apps/xypdf-desktop
-        run: bun install --frozen-lockfile && bun run build
+        run: bun install --frozen-lockfile && bun run licenses && bun run build
       - name: Format
         if: runner.os == 'Linux'
         run: cargo fmt --all --check
