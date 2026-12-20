@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "resources": {
+      "tesseract/tesseract.exe": "tesseract/tesseract.exe",
+      "tesseract/tessdata/deu.traineddata": "tesseract/tessdata/deu.traineddata",
+      "tesseract/tessdata/eng.traineddata": "tesseract/tessdata/eng.traineddata",
+      "tesseract/LICENSES.txt": "tesseract/LICENSES.txt"
+    }
+  }
+}

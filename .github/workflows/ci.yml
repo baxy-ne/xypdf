@@ -31,6 +31,23 @@ jobs:
       - name: Typecheck and build
         run: bun run build
 
+  tesseract:
+    name: Tesseract (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: vcpkg binary cache (Tesseract)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\vcpkg\archives
+          key: tesseract-${{ runner.os }}-${{ hashFiles('packaging/vcpkg-triplets/**', 'packaging/windows/build-tesseract.ps1') }}
+          restore-keys: tesseract-${{ runner.os }}-
+      - name: Tesseract for the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/build-tesseract.ps1
+
   rust:
     name: Rust (${{ matrix.os }})
     strategy:

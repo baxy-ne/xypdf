@@ -67,7 +67,10 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            # The Windows installer also carries Tesseract (see packaging/windows/build-tesseract.ps1).
+            args: --config src-tauri/tauri.tesseract.conf.json
           - os: ubuntu-22.04
+            args: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +87,17 @@ jobs:
           shared-key: release
       - name: OCR models (bundled with the app)
         run: cargo xtask models
+      - name: vcpkg binary cache (Tesseract)
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\vcpkg\archives
+          key: tesseract-${{ runner.os }}-${{ hashFiles('packaging/vcpkg-triplets/**', 'packaging/windows/build-tesseract.ps1') }}
+          restore-keys: tesseract-${{ runner.os }}-
+      - name: Tesseract for the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/build-tesseract.ps1
       - uses: oven-sh/setup-bun@v2
       - name: Frontend dependencies
         working-directory: apps/xypdf-desktop
@@ -105,6 +119,7 @@ jobs:
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
           appVersion: ${{ needs.prepare.outputs.version }}
+          args: ${{ matrix.args }}
 
   publish:
     needs: [prepare, build]

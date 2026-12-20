@@ -10,6 +10,16 @@ xypdf, the ArtCraft branding was removed, and further changes are recorded in th
 xypdf is not made, sponsored or endorsed by the ArtCraft Team; "ArtCraft" and "PdfCraft" are
 names of their respective owners.
 
+Bundled OCR programs and data (desktop app)
+
+- The Windows installer carries Tesseract OCR (Apache-2.0, https://github.com/tesseract-ocr/tesseract),
+  built statically from vcpkg with Leptonica (BSD-2-Clause) and the image libraries it links
+  (libpng, zlib, libjpeg-turbo, libtiff, giflib, libwebp, OpenJPEG), and the German and English
+  language data of tessdata_fast 4.1.0 (Apache-2.0). Their licence texts are installed as
+  tesseract/LICENSES.txt.
+- Every installer carries the ocrs text recognition models (CC-BY-SA-4.0, Robert Knight,
+  https://github.com/robertknight/ocrs); their licence texts are installed under models/.
+
 Third-party material
 
 - edit-session 0.1.0-alpha.2, Copyright (c) 2026 PerchAnton. See vendor/edit-session/LICENSE-MIT and vendor/edit-session/LICENSE-APACHE.

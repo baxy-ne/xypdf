@@ -3,3 +3,4 @@ dist
 src-tauri/gen
 *.tsbuildinfo
 src-tauri/gen-licenses
+src-tauri/tesseract

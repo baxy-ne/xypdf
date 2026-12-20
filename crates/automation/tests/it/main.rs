@@ -2,7 +2,6 @@
 
 mod action_failures;
 mod attachment_key;
-mod render_region;
 mod attachment_mime;
 mod automation;
 mod automation_roots;
@@ -29,6 +28,7 @@ mod page_templates;
 mod portfolio_info;
 mod redact_after_stray_q_form;
 mod redact_text_after_q;
+mod render_region;
 mod render_warnings;
 mod separation_info;
 mod sign_certify_first;

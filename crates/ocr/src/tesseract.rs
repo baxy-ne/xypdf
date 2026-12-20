@@ -148,14 +148,18 @@ pub fn path_search() -> Option<PathBuf> {
 }
 
 /// Windows: Tesseract's usual install folder under Program Files, which the common installer
-/// (UB Mannheim) does not add to the PATH. Program Files is writable by administrators only,
-/// so it is no less trusted than an absolute PATH entry.
+/// (UB Mannheim) does not add to the PATH, then the copy the desktop app's installer puts in
+/// `tesseract/` beside the executable (with its `tessdata/`, which Tesseract finds beside
+/// itself on Windows). Both are in folders only an administrator or the installer writes, so
+/// they are no less trusted than an absolute PATH entry. A Tesseract the user installed comes
+/// first: it may read more languages than the bundled one.
 fn install_search() -> Option<PathBuf> {
     #[cfg(windows)]
     {
-        path_search_in(
-            ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|d| PathBuf::from(d).join("Tesseract-OCR")),
-        )
+        let installed =
+            ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|d| PathBuf::from(d).join("Tesseract-OCR"));
+        let bundled = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("tesseract")));
+        path_search_in(installed.chain(bundled))
     }
     #[cfg(not(windows))]
     {
