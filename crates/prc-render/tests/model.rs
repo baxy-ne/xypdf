@@ -2,8 +2,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use craft_prc::PrcFile;
-use pdfcraft_prc_render::{Camera, Image, RenderOptions, assemble, render};
 use std::io::Write as _;
+use xypdf_prc_render::{Camera, Image, RenderOptions, assemble, render};
 
 /// An MSB-first bit sink: the inverse of the PRC bit reader, for the few values these tests write.
 #[derive(Default)]

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=xypdf
+GenericName=PDF Editor
+Comment=Read, organize, combine, split and secure PDFs
+Exec=xypdf %U
+TryExec=xypdf
+Icon=io.github.baxyne.xypdf
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.baxyne.xypdf
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;
+MimeType=application/pdf;

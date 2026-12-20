@@ -6,10 +6,10 @@ use craft::ui::contract::{Bind, Show as _};
 use craft::ui::dialog::dialog_id;
 use craft::ui::display::Text;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use pdfcraft_cos::ObjRef;
-use pdfcraft_engine::{DocId, ScaleRequest, SharedMeasures, SharedScale};
+use xypdf_cos::ObjRef;
+use xypdf_engine::{DocId, ScaleRequest, SharedMeasures, SharedScale};
 
-use crate::PdfCraftApp;
+use crate::XypdfApp;
 use crate::i18n;
 
 const KEY: &str = "page.scale.shared";
@@ -157,7 +157,7 @@ fn explanation(shared: &[SharedScale]) -> String {
     lines.join("\n")
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Asks what the scaled pages use for the shared scales in `pending`. While the question is
     /// already open, or answered but not yet acted on (a second Scale pages from an agent), the
     /// first is kept and this one refused ([`Self::page_scale_shared_waits`]).
@@ -211,7 +211,7 @@ impl PdfCraftApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pdfcraft_engine::ScaleMatch;
+    use xypdf_engine::ScaleMatch;
 
     fn shared(matches: usize, matches_complete: bool) -> SharedScale {
         let found = ScaleMatch { measure: ObjRef::new(7, 0), ratio: None, pages: vec![2], page_count: 1 };

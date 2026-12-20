@@ -1,9 +1,9 @@
 use super::*;
 use crate::{Kind, NewMeasurement, Scale, add, distance};
-use pdfcraft_annot::Style;
-use pdfcraft_cos::{SaveOptions, write_full};
-use pdfcraft_testkit::Pdf;
 use std::sync::Arc;
+use xypdf_annot::Style;
+use xypdf_cos::{SaveOptions, write_full};
+use xypdf_testkit::Pdf;
 
 fn doc(catalog_extra: &str, extra: &[&str]) -> Document {
     let pdf = Pdf::new()

@@ -1,9 +1,9 @@
 //! Bounded path extraction and snapping in PDF user space, including nested Form XObjects.
 use crate::{Point, Result, check_points, distance, invalid};
-use pdfcraft_content::{Matrix, ops};
-use pdfcraft_cos::{DecodeBudget, Dict, Document, ObjRef, Object};
 use serde::Serialize;
 use std::collections::HashSet;
+use xypdf_content::{Matrix, ops};
+use xypdf_cos::{DecodeBudget, Dict, Document, ObjRef, Object};
 
 /// Open subpaths remembered for a fill, which closes each of them.
 const MAX_OPEN_SUBPATHS: usize = Limits::DEFAULT.segments;

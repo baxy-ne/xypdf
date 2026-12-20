@@ -1,13 +1,13 @@
 //! Export a PDF ▸ Image ▸ Export all images, and Edit ▸ Save image as: the images that pages
 //! use, as files. JPEG images are written unchanged; other images, and JPEG images with
 //! transparency or with CMYK samples a viewer would read inverted, are decoded and written as PNG with their soft mask, stencil mask or colour
-//! key as alpha. Images PdfCraft can't decode yet (JPEG 2000, separations) are
+//! key as alpha. Images xypdf can't decode yet (JPEG 2000, separations) are
 //! reported, never silently left out.
 
 use std::collections::{HashMap, HashSet};
 
-use pdfcraft_cos::{Dict, Document, ImageBudget, MAX_DECODED, ObjRef, Object, Stream};
-use pdfcraft_filters::FilterError;
+use xypdf_cos::{Dict, Document, ImageBudget, MAX_DECODED, ObjRef, Object, Stream};
+use xypdf_filters::FilterError;
 
 /// One image, ready to write.
 #[derive(Clone, Debug, PartialEq)]
@@ -61,7 +61,7 @@ pub fn extract_images(doc: &Document, pages: &[usize], min_side: u32) -> ImageEx
 /// [`extract_images`] within `budget`, and holding `max_bytes` of files. An image past either is
 /// left out, with the reason.
 pub(crate) fn extract_images_within(doc: &Document, pages: &[usize], min_side: u32, budget: &mut ImageBudget, max_bytes: usize) -> ImageExport {
-    let all = pdfcraft_model::pages(doc);
+    let all = xypdf_model::pages(doc);
     let mut out = ImageExport::default();
     let mut seen = HashSet::new();
     let mut masks = Masks::default();
@@ -170,9 +170,7 @@ fn filters(doc: &Document, s: &Stream) -> Result<Vec<Vec<u8>>, String> {
         None | Some(Object::Null) => Ok(Vec::new()),
         Some(Object::Name(n)) => Ok(vec![n.to_vec()]),
         // Before anything is resolved or copied for each filter: no decoder takes a longer chain.
-        Some(Object::Array(a)) if a.len() > pdfcraft_filters::MAX_CHAIN => {
-            Err(format!("/Filter lists more than {} filters", pdfcraft_filters::MAX_CHAIN))
-        }
+        Some(Object::Array(a)) if a.len() > xypdf_filters::MAX_CHAIN => Err(format!("/Filter lists more than {} filters", xypdf_filters::MAX_CHAIN)),
         Some(Object::Array(a)) => a.iter().map(|f| doc.resolve(f).as_name().map(<[u8]>::to_vec)).collect::<Option<Vec<_>>>().ok_or_else(invalid),
         Some(_) => Err(invalid()),
     }
@@ -223,7 +221,7 @@ fn image(doc: &Document, s: &Stream, budget: &mut ImageBudget, masks: &mut Masks
         let normalized = normalized_stream(doc, s, &f, false);
         let direct = doc.with_direct_parms(&normalized);
         let chain = direct.filters();
-        let Some(((pdfcraft_filters::Filter::Dct, _), prefix)) = chain.split_last() else {
+        let Some(((xypdf_filters::Filter::Dct, _), prefix)) = chain.split_last() else {
             return Err("invalid JPEG filter chain".into());
         };
         std::borrow::Cow::Owned(budget.decode_chain(prefix, &s.raw, MAX_DECODED).map_err(|e| e.to_string())?)

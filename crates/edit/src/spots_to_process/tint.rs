@@ -7,7 +7,7 @@
 
 use craft_pdf::interpret::Function;
 use craft_pdf::syntax::object::{FromBytes, Object as Parsed};
-use pdfcraft_cos::{Dict, Document, Object, Stream};
+use xypdf_cos::{Dict, Document, Object, Stream};
 
 /// Nesting followed while writing a function out.
 const MAX_DEPTH: usize = 16;
@@ -29,7 +29,7 @@ impl Func {
         let whole = inline(doc, obj, 0, &mut budget, true)?;
         let inputs = whole.as_dict().and_then(|d| d.get(b"Domain")).and_then(Object::as_array).map_or(0, |d| d.len() / 2);
         let mut bytes = Vec::new();
-        pdfcraft_cos::serialize(&whole, &mut bytes);
+        xypdf_cos::serialize(&whole, &mut bytes);
         let parsed = Parsed::from_bytes(&bytes).ok_or("it is not a function")?;
         let f = Function::new(&parsed).ok_or("it is not a function the renderer evaluates")?;
         Ok(Self { f, inputs })

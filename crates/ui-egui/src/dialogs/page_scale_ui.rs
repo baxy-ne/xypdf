@@ -9,10 +9,10 @@ use craft::ui::dialog::dialog_id;
 use craft::ui::display::Text;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, NumberUnit, Param, ParamDialog, ParamKind};
 use craft::ui::pickers::Select;
-use pdfcraft_engine::print::PAPERS;
-use pdfcraft_engine::{Edit, ScaleMode, ScaleOrientation, ScaleRequest};
+use xypdf_engine::print::PAPERS;
+use xypdf_engine::{Edit, ScaleMode, ScaleOrientation, ScaleRequest};
 
-use crate::PdfCraftApp;
+use crate::XypdfApp;
 use crate::pageboxes::{unit_id, unit_kind};
 use crate::units::Unit;
 
@@ -95,7 +95,7 @@ fn refusal(fields: &DialogFields, count: usize, current: usize, selection: &[usi
     request_of(fields).err()
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Opens Scale pages over the active document, on the selected pages when there are any, else on all.
     pub(crate) fn open_page_scale(&mut self, ctx: &egui::Context) {
         let Some((i, id)) = self.active_ids() else { return };
@@ -160,7 +160,7 @@ impl PdfCraftApp {
 
     /// Scales `pages` of the active document `id`, and tells the user what the scaling left behind
     /// (the repairs it recorded), which otherwise show only in Document properties.
-    pub(crate) fn scale_pages_and_tell(&mut self, ctx: &egui::Context, id: pdfcraft_engine::DocId, pages: Vec<usize>, request: ScaleRequest) {
+    pub(crate) fn scale_pages_and_tell(&mut self, ctx: &egui::Context, id: xypdf_engine::DocId, pages: Vec<usize>, request: ScaleRequest) {
         let before = self.session.get(id).map_or(0, |d| d.repair_log().len());
         if !self.apply_edit(ctx, Edit::ScalePages { pages, request }) {
             return;

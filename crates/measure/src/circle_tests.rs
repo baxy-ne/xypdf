@@ -1,9 +1,9 @@
 use super::*;
 use crate::{NewMeasurement, add, list};
-use pdfcraft_annot::{Meta, Style};
-use pdfcraft_testkit::Pdf;
 use std::f64::consts::TAU;
 use std::sync::Arc;
+use xypdf_annot::{Meta, Style};
+use xypdf_testkit::Pdf;
 
 /// Points exactly on a circle, over the arc `[0, sweep]` radians.
 fn arc(center: Point, radius: f64, sweep: f64, n: usize) -> Vec<Point> {
@@ -193,7 +193,7 @@ fn many_radii_sharing_one_point_array_fit_within_the_work_bound() {
     let (_, mut radius) = crate::annot(&doc, 0, 0).unwrap();
     let shared = doc.add(radius.get(b"PCMeasurePoints").unwrap().clone());
     radius.set(b"PCMeasurePoints".to_vec(), Object::Ref(shared));
-    let page_ref = pdfcraft_model::pages(&doc)[0].obj;
+    let page_ref = xypdf_model::pages(&doc)[0].obj;
     doc.update_dict(page_ref, |p| p.set(b"Annots".to_vec(), Object::Array(vec![Object::Dict(radius); 600]))).unwrap();
     FITS_RUN.with(|n| n.set(0));
     let listing = list(&doc);

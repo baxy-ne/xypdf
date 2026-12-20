@@ -1,8 +1,8 @@
 //! App-managed print colour for `doc_print` (`color_management` app) and the installed printer
 //! profiles it can name (`print_color_profiles`).
 
-use pdfcraft_engine::print::colour::{self, Intent, ManagedColour, PrinterProfile};
 use serde_json::{Value, json};
+use xypdf_engine::print::colour::{self, Intent, ManagedColour, PrinterProfile};
 
 use crate::{Args, Automation, Result, ToolError, failed};
 

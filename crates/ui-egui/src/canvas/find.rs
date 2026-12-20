@@ -11,7 +11,7 @@ use std::ops::Range;
 use super::{DocView, Rect, ViewAction};
 
 fn escape_id() -> egui::Id {
-    egui::Id::unique("pdfcraft-escape-in-frame")
+    egui::Id::unique("xypdf-escape-in-frame")
 }
 
 /// Notes the frame of an Escape press seen in the raw input, before the runtime and the find bar's field take it.
@@ -74,7 +74,7 @@ const FIND_PHRASE_MAX: usize = 200;
 /// none at a line end (between Chinese or Japanese characters, after a soft hyphen). `None` for
 /// nothing but white space, and for a selection too long to be a search (a Select All).
 pub(super) fn find_phrase(selected: &str) -> Option<String> {
-    let phrase = pdfcraft_render::text::query_of_lines(selected);
+    let phrase = xypdf_render::text::query_of_lines(selected);
     (!phrase.is_empty() && phrase.chars().count() <= FIND_PHRASE_MAX).then_some(phrase)
 }
 

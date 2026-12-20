@@ -14,10 +14,10 @@ use craft::ui::runtime::env::Label;
 use craft::ui::runtime::focus::{self, FocusTarget};
 use craft::ui::style::Span;
 use craft::ui::text::TextField;
-use pdfcraft_render::PageInfo;
+use xypdf_render::PageInfo;
 
 use super::right::PanelResult;
-use crate::PdfCraftApp;
+use crate::XypdfApp;
 
 /// Glyphs of context shown on each side of a match.
 const CONTEXT: usize = 36;
@@ -54,7 +54,7 @@ impl DisplayOrder<Hit> for Results {
 impl ItemSource<Hit> for Results {}
 
 /// Draw the Search panel with its query, options, progress and clickable result excerpts.
-pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
+pub(crate) fn show(app: &mut XypdfApp, ui: &mut egui::Ui) -> PanelResult {
     let result = PanelResult::default();
     let Some((index, id)) = app.active_ids() else { return result };
     let page_info: &[PageInfo] = app.session.get(id).map_or(&[], |d| &d.info.pages);

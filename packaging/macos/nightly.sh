@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # App-owned GUI-only Nightly for macOS, compile step only (no signing material):
 #
-#   $DIST/pdfcraft-<version>-macos-$ARCH-nightly.zip   PdfCraft Nightly.app, unsigned
+#   $DIST/xypdf-<version>-macos-$ARCH-nightly.zip   xypdf Nightly.app, unsigned
 #
 # Usage: packaging/macos/nightly.sh --arch aarch64|x86_64
 #
-# Required env (nightly-common.sh): PDFCRAFT_BUILD_CHANNEL=nightly-v1, PDFCRAFT_VERSION,
-# PDFCRAFT_BUILD_SHA, PDFCRAFT_BUILD_DATE, absolute CARGO_TARGET_DIR and DIST; CRAFT_FONTS_DIR optional.
+# Required env (nightly-common.sh): XYPDF_BUILD_CHANNEL=nightly-v1, XYPDF_VERSION,
+# XYPDF_BUILD_SHA, XYPDF_BUILD_DATE, absolute CARGO_TARGET_DIR and DIST; CRAFT_FONTS_DIR optional.
 #
 # Not publishable by itself: the trusted step (nightly-sign.sh) signs, notarizes and staples it. No CLI,
 # DMG, document or URL types, and no stable package.sh. The bundle is not run here; the version query
@@ -31,21 +31,21 @@ nightly_refuse_signing_env
 nightly_init macos "$ARCH" "$ARCH-apple-darwin"
 # Keep in sync with LSMinimumSystemVersion in Info.plist.in (as package.sh).
 export MACOSX_DEPLOYMENT_TARGET=11.0
-OUTPUT="$DIST/pdfcraft-$VERSION-macos-$ARCH-nightly.zip"
+OUTPUT="$DIST/xypdf-$VERSION-macos-$ARCH-nightly.zip"
 [[ ! -e "$OUTPUT" && ! -L "$OUTPUT" ]] || nightly_die 'refusing to replace an existing nightly archive'
 nightly_compile_gui
 
 APP="$NIGHTLY_WORK/stage/$MAC_NIGHTLY_APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/docs"
-cp "$NIGHTLY_GUI" "$APP/Contents/MacOS/PdfCraft"
-chmod 755 "$APP/Contents/MacOS/PdfCraft"
-cp "$ROOT/assets/app-icon/pdfcraft-nightly.icns" "$APP/Contents/Resources/pdfcraft-nightly.icns"
+cp "$NIGHTLY_GUI" "$APP/Contents/MacOS/xypdf"
+chmod 755 "$APP/Contents/MacOS/xypdf"
+cp "$ROOT/assets/app-icon/xypdf-nightly.icns" "$APP/Contents/Resources/xypdf-nightly.icns"
 # Launcher admits notices under Resources/docs, not beside the icon.
 nightly_copy_notices "$APP/Contents/Resources/docs"
 # The private mktemp cwd is the helper authority root: stage the template inside it.
 cp "$HERE/Info.plist.in" "$NIGHTLY_WORK/Info.plist.in"
 (cd "$NIGHTLY_WORK" && python3 "$HERE/nightly_plist.py" --template Info.plist.in \
-  --output "stage/$MAC_NIGHTLY_APP/Contents/Info.plist" --version "$VERSION" --source-commit "$PDFCRAFT_BUILD_SHA")
+  --output "stage/$MAC_NIGHTLY_APP/Contents/Info.plist" --version "$VERSION" --source-commit "$XYPDF_BUILD_SHA")
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 mac_nightly_check_bundle "$NIGHTLY_WORK/stage" "$VERSION" "$ARCH"

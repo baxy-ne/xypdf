@@ -1,0 +1,38 @@
+[package]
+name = "xypdf-cli"
+description = "xypdf command-line tool: inspect, render and robustness-check PDFs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "xypdf-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+xypdf-render = { workspace = true }
+serde_json = { workspace = true }
+xypdf-engine = { workspace = true }
+xypdf-audit = { workspace = true }
+xypdf-cos = { workspace = true }
+xypdf-preflight = { workspace = true }
+xypdf-automation = { workspace = true }
+xypdf-platform = { workspace = true }
+base64 = "0.23"
+craft = { workspace = true, features = ["automation", "atomic", "control-agents", "settings"] }
+
+[dev-dependencies]
+# Decodes `render` output in tests/it/owner_password.rs.
+craft-image-codecs = { workspace = true }
+
+[build-dependencies]
+# VERSIONINFO for xypdf-cli.exe; build.rs only uses it when targeting Windows.
+winresource = "0.1"
+
+[features]
+default = ["mcp"]
+# The opt-in MCP server (`xypdf-cli mcp`). Build with --no-default-features to leave it out.
+mcp = ["xypdf-automation/mcp"]

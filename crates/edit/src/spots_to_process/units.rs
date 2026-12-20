@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pdfcraft_cos::ObjRef;
+use xypdf_cos::ObjRef;
 
 use super::SpotsConverted;
 

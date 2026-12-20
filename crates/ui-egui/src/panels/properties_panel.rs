@@ -12,7 +12,7 @@ use craft::ui::patterns::panels::Inspector;
 use craft::ui::runtime::access::{Politeness, announce};
 use craft::ui::runtime::env::UnitKind;
 use craft::ui::text::NumberField;
-use pdfcraft_engine::{Document, Edit, ImageEdit, PageImage};
+use xypdf_engine::{Document, Edit, ImageEdit, PageImage};
 
 use crate::canvas::pictures::PageRevisions;
 use crate::edit_text_ui::ImageSelection;
@@ -342,7 +342,7 @@ fn bitmap_axes(doc: &Document, page: usize, matrix: [f64; 6]) -> Option<[f64; 2]
     axis_lengths(doc.info.pages.get(page)?, matrix)
 }
 
-fn axis_lengths(info: &pdfcraft_render::PageInfo, matrix: [f64; 6]) -> Option<[f64; 2]> {
+fn axis_lengths(info: &xypdf_render::PageInfo, matrix: [f64; 6]) -> Option<[f64; 2]> {
     let origin = info.user_to_view_f64(0.0, 0.0);
     let length = |dx: f64, dy: f64| {
         let end = info.user_to_view_f64(dx, dy);
@@ -397,7 +397,7 @@ mod tests {
 
     #[test]
     fn resolution_axes_follow_the_bitmap_on_a_turned_page() {
-        let info = pdfcraft_render::PageInfo { width: 100.0, height: 200.0, label: String::new(), crop: [0.0, 0.0, 200.0, 100.0], rotation: 90 };
+        let info = xypdf_render::PageInfo { width: 100.0, height: 200.0, label: String::new(), crop: [0.0, 0.0, 200.0, 100.0], rotation: 90 };
         let [across, down] = axis_lengths(&info, [200.0, 0.0, 0.0, 100.0, 0.0, 0.0]).unwrap();
         assert!((across - 200.0).abs() < 1e-6 && (down - 100.0).abs() < 1e-6, "{across} x {down}");
     }

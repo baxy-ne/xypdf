@@ -1,7 +1,7 @@
 //! Preflight must preserve references accepted by the COS generation-repair policy.
-use pdfcraft_cos::{Document, Object, SaveOptions, write_full, write_incremental};
-use pdfcraft_preflight::{Level, convert};
 use std::sync::Arc;
+use xypdf_cos::{Document, Object, SaveOptions, write_full, write_incremental};
+use xypdf_preflight::{Level, convert};
 
 fn image_file(damaged: bool) -> Arc<Vec<u8>> {
     // A PDF/A-2 header (6.1.2), so that Save as PDF/A has no header to rewrite and only the

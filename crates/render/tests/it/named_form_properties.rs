@@ -1,6 +1,6 @@
 //! Contributor-original synthetic forms for named marked-content properties.
-use pdfcraft_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 use std::sync::Arc;
+use xypdf_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 fn fixture(own: bool) -> Vec<u8> {
     let res1 = "<< /Font << /F1 3 0 R >> /XObject << /Fm0 8 0 R >> /Properties << /P1 << /ActualText (REPLACED) >> >> >>";
@@ -25,7 +25,7 @@ fn fixture(own: bool) -> Vec<u8> {
     ])
 }
 
-fn text(renderer: &mut PageRenderer, page: usize) -> Arc<pdfcraft_render::PageText> {
+fn text(renderer: &mut PageRenderer, page: usize) -> Arc<xypdf_render::PageText> {
     let result = renderer.render(RenderRequest { page, kind: RequestKind::Text, ..Default::default() });
     assert!(result.error.is_none(), "{:?}", result.error);
     result.text.unwrap()

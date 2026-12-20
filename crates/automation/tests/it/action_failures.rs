@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
-use pdfcraft_automation::{Automation, Content};
-use pdfcraft_engine::Session;
-use pdfcraft_engine::actions::{Action, Step, run_on};
 use serde_json::json;
+use xypdf_automation::{Automation, Content};
+use xypdf_engine::Session;
+use xypdf_engine::actions::{Action, Step, run_on};
 
 fn pdf() -> Vec<u8> {
     Session::new().create_from_text("Original", "Original text").unwrap().as_ref().clone()

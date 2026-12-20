@@ -15,9 +15,9 @@ use craft::ui::list::{List, ListRow};
 use craft::ui::notices::{Notice, NoticeLayout};
 use craft::ui::text::TextField;
 use egui::Ui;
-use pdfcraft_cos::ObjRef;
-use pdfcraft_engine::a11y::{Listing, MAX_STRUCTURE_ELEMENTS, TagContentItem, TagInfo, TagPlacement, TagProperty};
-use pdfcraft_engine::{DocId, Edit};
+use xypdf_cos::ObjRef;
+use xypdf_engine::a11y::{Listing, MAX_STRUCTURE_ELEMENTS, TagContentItem, TagInfo, TagPlacement, TagProperty};
+use xypdf_engine::{DocId, Edit};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -77,7 +77,7 @@ impl Draft {
 
 impl State {
     /// The selected tag's marked content, read again only after an edit or a new selection.
-    pub(crate) fn content(&mut self, doc: &pdfcraft_engine::Document) -> Arc<Vec<TagContentItem>> {
+    pub(crate) fn content(&mut self, doc: &xypdf_engine::Document) -> Arc<Vec<TagContentItem>> {
         let Some(object) = self.selected else { return Arc::default() };
         let generation = doc.edit_generation();
         if let Some((id, g, o, content)) = &self.content_cache
@@ -92,7 +92,7 @@ impl State {
         content
     }
     /// The document's tags, and whether the walk stopped at its limit; walked again only after an edit.
-    pub(crate) fn tags(&mut self, doc: &pdfcraft_engine::Document) -> Arc<Listing<TagInfo>> {
+    pub(crate) fn tags(&mut self, doc: &xypdf_engine::Document) -> Arc<Listing<TagInfo>> {
         let generation = doc.edit_generation();
         if let Some((id, g, tags)) = &self.cache
             && *id == doc.id
@@ -216,7 +216,7 @@ pub(crate) fn panel(
         Notice::new(
             Tone::Warn,
             crate::i18n::fmt(
-                tl!("This document has more than {n} tags, the most PdfCraft reads. Later tags are not listed."),
+                tl!("This document has more than {n} tags, the most xypdf reads. Later tags are not listed."),
                 &[("n", &MAX_STRUCTURE_ELEMENTS.to_string())],
             ),
         )
@@ -378,7 +378,7 @@ fn visible_tags<'a>(tags: &'a [TagInfo], query: &str, collapsed: &BTreeSet<ObjRe
 pub(crate) mod tests {
     use std::sync::Arc;
 
-    use crate::PdfCraftApp;
+    use crate::XypdfApp;
     use egui::accesskit::Role;
     use egui_kittest::Harness;
     use egui_kittest::kittest::{NodeT, Queryable};
@@ -403,10 +403,10 @@ trailer << /Root 1 0 R >>
 %%EOF";
 
     /// An English app with [`FIGURES`] open.
-    pub(crate) fn figures_app() -> Harness<'static, PdfCraftApp> {
+    pub(crate) fn figures_app() -> Harness<'static, XypdfApp> {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
-            PdfCraftApp::install_runtime(&cc.egui_ctx);
-            let mut app = PdfCraftApp::for_unit_tests();
+            XypdfApp::install_runtime(&cc.egui_ctx);
+            let mut app = XypdfApp::for_unit_tests();
             app.set_option(&cc.egui_ctx, "language", "en").unwrap();
             app.open_bytes(&cc.egui_ctx, "figures.pdf", None, FIGURES.to_vec()).unwrap();
             app
@@ -416,8 +416,8 @@ trailer << /Root 1 0 R >>
     }
 
     /// The live notices that say a list stops at the structure-walk limit.
-    pub(crate) fn limit_notices(h: &Harness<'static, PdfCraftApp>) -> usize {
-        h.query_all_by_label_contains("the most PdfCraft reads").filter(|n| n.accesskit_node().role() == Role::Status).count()
+    pub(crate) fn limit_notices(h: &Harness<'static, XypdfApp>) -> usize {
+        h.query_all_by_label_contains("the most xypdf reads").filter(|n| n.accesskit_node().role() == Role::Status).count()
     }
 
     #[test]

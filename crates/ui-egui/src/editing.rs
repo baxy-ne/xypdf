@@ -2,9 +2,9 @@
 //! "save changes?" prompt when closing a tab or quitting with unsaved edits.
 
 use craft::behavior::edit_history::Step;
-use pdfcraft_engine::Edit;
+use xypdf_engine::Edit;
 
-use crate::PdfCraftApp;
+use crate::XypdfApp;
 
 mod close;
 pub(crate) mod save;
@@ -18,8 +18,8 @@ pub use save::SaveTarget;
 use save::unredacted_file_name;
 
 struct ScrollTarget {
-    object: pdfcraft_cos::ObjRef,
-    widget: Option<pdfcraft_cos::ObjRef>,
+    object: xypdf_cos::ObjRef,
+    widget: Option<xypdf_cos::ObjRef>,
     xfa: Option<(String, u64)>,
 }
 
@@ -31,12 +31,7 @@ enum ScrollCommit {
 }
 
 /// Keep the draft on its widget if it can still take focus, otherwise use the next available field stop.
-fn reopen_widget(
-    form: &[pdfcraft_engine::FormField],
-    info: &pdfcraft_render::DocInfo,
-    field: pdfcraft_cos::ObjRef,
-    preferred: usize,
-) -> Option<usize> {
+fn reopen_widget(form: &[xypdf_engine::FormField], info: &xypdf_render::DocInfo, field: xypdf_cos::ObjRef, preferred: usize) -> Option<usize> {
     let mut eligible = crate::forms_ui::tab_order(form, info).into_iter().filter_map(|(fi, wi)| (form[fi].obj == field).then_some(wi));
     let first = eligible.next()?;
     Some(if first == preferred || eligible.any(|wi| wi == preferred) { preferred } else { first })
@@ -60,9 +55,9 @@ fn remap_choice_indices(before: &[(String, String)], after: &[(String, String)],
 /// A commit or reset can change a field in any view, including one updated by a calculation.
 fn refresh_open_form_drafts(
     views: &mut [crate::DocView],
-    id: pdfcraft_engine::DocId,
-    before: &[pdfcraft_engine::FormField],
-    after: &[pdfcraft_engine::FormField],
+    id: xypdf_engine::DocId,
+    before: &[xypdf_engine::FormField],
+    after: &[xypdf_engine::FormField],
 ) {
     use crate::forms_ui::{draft_text, focused_field, refresh_draft};
     for focus in views.iter_mut().filter(|v| v.id == id).filter_map(|v| v.session.forms.focus.as_mut()) {
@@ -100,8 +95,8 @@ fn clear_shifted_page_comment_state(view: &mut crate::DocView, shifted_from: usi
 fn select_after_edit(
     view: &mut crate::DocView,
     edit: &Edit,
-    info: &pdfcraft_render::DocInfo,
-    annots_before: &[pdfcraft_render::Annotation],
+    info: &xypdf_render::DocInfo,
+    annots_before: &[xypdf_render::Annotation],
     quick_tool: crate::QuickTool,
     across_pages: Option<usize>,
 ) {
@@ -131,7 +126,7 @@ fn select_after_edit(
         // A stroke drawn with the pen stays unselected, so the selection box and
         // author popup don't sit over the next stroke (#429).
         Edit::AddAnnotation(a)
-            if matches!(a.shape, pdfcraft_engine::Shape::Ink { .. } | pdfcraft_engine::Shape::FreehandHighlight { .. })
+            if matches!(a.shape, xypdf_engine::Shape::Ink { .. } | xypdf_engine::Shape::FreehandHighlight { .. })
                 && matches!(
                     quick_tool,
                     crate::QuickTool::Comment(crate::comments::CommentTool::Ink | crate::comments::CommentTool::FreehandHighlight)
@@ -149,7 +144,7 @@ fn select_after_edit(
             view.session.comments.reveal = true;
             // A new highlight opens its note for typing straight away, as in Acrobat,
             // unless a note typed into another card is still unsaved.
-            if let (pdfcraft_engine::Shape::TextMarkup { kind: pdfcraft_engine::Markup::Highlight, .. }, Some(n)) = (&a.shape, newest)
+            if let (xypdf_engine::Shape::TextMarkup { kind: xypdf_engine::Markup::Highlight, .. }, Some(n)) = (&a.shape, newest)
                 && a.contents.is_empty()
                 && view.session.comments.panel.editing.is_none()
             {
@@ -196,13 +191,13 @@ fn select_after_edit(
 /// The pages whose widgets differ between two form states, and the (field, page) pairs whose
 /// value changed and so must not be drawn from the baked page.
 fn form_edit_pages(
-    before: &[pdfcraft_engine::FormField],
-    after: &[pdfcraft_engine::FormField],
+    before: &[xypdf_engine::FormField],
+    after: &[xypdf_engine::FormField],
 ) -> (std::collections::BTreeSet<usize>, Vec<(String, usize)>) {
     let mut changed_pages = std::collections::BTreeSet::new();
     let mut unbaked = Vec::new();
     for f in after {
-        let pages = |field: &pdfcraft_engine::FormField| field.widgets.iter().filter_map(|w| w.page).collect::<Vec<_>>();
+        let pages = |field: &xypdf_engine::FormField| field.widgets.iter().filter_map(|w| w.page).collect::<Vec<_>>();
         match before.iter().find(|old| old.name == f.name) {
             Some(old) if old == f => {}
             Some(old) => {
@@ -227,23 +222,23 @@ fn form_edit_pages(
 /// How a queued scroll commit's draft moves for the widget deletes of the pass edit (planned before the pass).
 enum Follow {
     Drop,
-    Widget(usize, pdfcraft_cos::ObjRef),
+    Widget(usize, xypdf_cos::ObjRef),
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Apply an edit to the active document. Returns `true` on success; failures are shown.
     pub fn apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> bool {
         self.try_apply_edit(ctx, edit).is_ok()
     }
 
     /// [`Self::apply_edit`], returning why it failed (already shown to the user).
-    fn try_apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> Result<(), pdfcraft_engine::EditError> {
-        let Some((i, id)) = self.active_ids() else { return Err(pdfcraft_engine::EditError::NoDocument) };
+    fn try_apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> Result<(), xypdf_engine::EditError> {
+        let Some((i, id)) = self.active_ids() else { return Err(xypdf_engine::EditError::NoDocument) };
         // Taken whatever happens to this edit, so it never carries over to another.
         let across_pages = std::mem::take(&mut self.views[i].session.marks_across_pages).filter(|_| annotated_pages(&edit).is_some());
         let label = edit.label();
         let target_arrange_image = match &edit {
-            Edit::EditPageImage { page, index, change: pdfcraft_engine::ImageEdit::Arrange(_) } => {
+            Edit::EditPageImage { page, index, change: xypdf_engine::ImageEdit::Arrange(_) } => {
                 let doc = self.session.get(id);
                 let target = doc.and_then(|d| d.page_images(*page).get(*index).cloned());
                 let ambiguous = doc.is_some_and(|d| {
@@ -277,7 +272,7 @@ impl PdfCraftApp {
         };
         // The comments the pop-ups hold unsaved text or a drag for, to see afterwards whether
         // their places still name them (pages may move, come or go).
-        let popups_before: Vec<pdfcraft_render::Annotation> = match (self.views.get(i), self.session.get(id)) {
+        let popups_before: Vec<xypdf_render::Annotation> = match (self.views.get(i), self.session.get(id)) {
             (Some(v), Some(d)) => {
                 let keys = v.session.comments.popup_keys();
                 d.info.annotations.iter().filter(|a| keys.contains(&(a.page, a.index))).cloned().collect()
@@ -376,7 +371,7 @@ impl PdfCraftApp {
                 if let Some(view) = self.views.get_mut(i) {
                     // A drawing whose annotation wasn't added must not stay painted.
                     view.session.comments.drawings_refused();
-                    if matches!(&edit, Edit::EditPageImage { change, .. } if !matches!(change, pdfcraft_engine::ImageEdit::Arrange(_))) {
+                    if matches!(&edit, Edit::EditPageImage { change, .. } if !matches!(change, xypdf_engine::ImageEdit::Arrange(_))) {
                         view.session.image_selection = None;
                     }
                     // A paragraph that couldn't be applied opens again with its typing, instead of
@@ -399,15 +394,13 @@ impl PdfCraftApp {
     }
 
     /// Shows the first notice the last edit left on document `id`, if any.
-    fn notify_first_edit_notice(&mut self, id: pdfcraft_engine::DocId) {
+    fn notify_first_edit_notice(&mut self, id: xypdf_engine::DocId) {
         if let Some(n) = self.session.get(id).and_then(|d| d.edit_notices.first()).cloned() {
             self.notify(match &n {
-                pdfcraft_engine::EditNotice::Undrawn(t) => crate::content_ui::undrawn_message(t),
-                pdfcraft_engine::EditNotice::BackdropsLeftOff { pages } => crate::marks_ui::backdrops_left_off_message(pages),
-                pdfcraft_engine::EditNotice::RedactionElsewhere(e) => crate::redact_ui::still_holding_note(e).unwrap_or_else(|| n.to_string()),
-                pdfcraft_engine::EditNotice::RedactionIdentification(id) => {
-                    crate::redact_ui::identification_note(id).unwrap_or_else(|| n.to_string())
-                }
+                xypdf_engine::EditNotice::Undrawn(t) => crate::content_ui::undrawn_message(t),
+                xypdf_engine::EditNotice::BackdropsLeftOff { pages } => crate::marks_ui::backdrops_left_off_message(pages),
+                xypdf_engine::EditNotice::RedactionElsewhere(e) => crate::redact_ui::still_holding_note(e).unwrap_or_else(|| n.to_string()),
+                xypdf_engine::EditNotice::RedactionIdentification(id) => crate::redact_ui::identification_note(id).unwrap_or_else(|| n.to_string()),
             });
         }
     }
@@ -567,7 +560,7 @@ impl PdfCraftApp {
     /// What was typed is then the step Undo takes back. False (nothing is undone, and the box
     /// stays open) while it holds text the standard fonts can't draw, or text that couldn't be
     /// applied: it is shown, never lost.
-    pub(crate) fn close_text_editors(&mut self, ctx: &egui::Context, i: usize, id: pdfcraft_engine::DocId) -> bool {
+    pub(crate) fn close_text_editors(&mut self, ctx: &egui::Context, i: usize, id: xypdf_engine::DocId) -> bool {
         let Some(view) = self.views.get_mut(i) else { return true };
         if let Some(c) = view.session.content.blocked() {
             view.session.content.hold_blocked();
@@ -654,7 +647,7 @@ impl PdfCraftApp {
             && !landed
             && let Some(view) = self.views.get_mut(i)
         {
-            view.session.forms.triggers.retain(|(_, t)| *t != pdfcraft_engine::FieldTrigger::MouseUp);
+            view.session.forms.triggers.retain(|(_, t)| *t != xypdf_engine::FieldTrigger::MouseUp);
         }
         // After the queued edit: a value typed into the field the focus left has been taken (and
         // its change has run the field's exit) before the focus scripts run.
@@ -796,7 +789,7 @@ impl PdfCraftApp {
     fn camera_level(&mut self, ctx: &egui::Context, i: usize) {
         let Some(view) = self.views.get(i) else { return };
         let (id, Some(done)) = (view.id, view.session.camera_done) else { return };
-        let ours = |s: &pdfcraft_engine::Session, k: usize| {
+        let ours = |s: &xypdf_engine::Session, k: usize| {
             let label = s.get(id).and_then(|d| d.can_undo().map(str::to_owned));
             let want = if k + 1 == done.steps { "Enhance camera image" } else { "Rotate page" };
             label.as_deref() == Some(want)
@@ -991,7 +984,7 @@ impl PdfCraftApp {
         let count = pages.len();
         // Pasting into the document the pages came from is a duplicate (or, after Cut, a move):
         // its fields keep their names. Pasting into another document renames colliding ones.
-        let field_conflicts = if self.views[i].id == from { pdfcraft_engine::FieldConflicts::Merge } else { pdfcraft_engine::FieldConflicts::Rename };
+        let field_conflicts = if self.views[i].id == from { xypdf_engine::FieldConflicts::Merge } else { xypdf_engine::FieldConflicts::Rename };
         if self.apply_edit(ctx, Edit::InsertPagesFrom { name, bytes, pages: Some(pages), at, field_conflicts }) {
             self.views[i].select_pages(&(at..at + count).collect::<Vec<_>>());
         }
@@ -1064,14 +1057,14 @@ impl PdfCraftApp {
         let left = std::mem::replace(&mut view.session.forms.focused, now.clone());
         let id = view.id;
         let edited = view.session.forms.focus.clone();
-        use pdfcraft_engine::js::FieldFocus;
+        use xypdf_engine::js::FieldFocus;
         for ((name, obj, widget), focus) in [left.map(|l| (l, FieldFocus::Exit)), now.map(|n| (n, FieldFocus::Enter))].into_iter().flatten() {
             // The edited field's value before this script, to tell its untouched draft from typing:
             // the exit of the field left may have changed it already, and the draft with it.
             let before: Option<(String, Vec<String>)> = edited.as_ref().and_then(|e| {
                 crate::forms_ui::focused_field(e, &self.session.get(id)?.form).map(|f| (crate::forms_ui::draft_text(f), f.value.clone()))
             });
-            match self.session.field_focus_target(id, &name, obj.map(pdfcraft_engine::js::field_object_id), widget, focus) {
+            match self.session.field_focus_target(id, &name, obj.map(xypdf_engine::js::field_object_id), widget, focus) {
                 Ok(changed) => {
                     if changed
                         && let Some(info) = self.session.get(id).map(|d| d.info.clone())
@@ -1229,7 +1222,7 @@ impl PdfCraftApp {
         })
     }
 
-    fn queued_committed_object(&self, i: usize) -> Option<pdfcraft_cos::ObjRef> {
+    fn queued_committed_object(&self, i: usize) -> Option<xypdf_cos::ObjRef> {
         let view = self.views.get(i)?;
         let forms = &view.session.forms;
         let draft = forms.committed.as_ref()?;
@@ -1237,7 +1230,7 @@ impl PdfCraftApp {
         crate::forms_ui::focused_field(draft, form).map(|field| field.obj)
     }
 
-    fn queued_paragraph_page(&self, i: usize) -> Option<pdfcraft_cos::ObjRef> {
+    fn queued_paragraph_page(&self, i: usize) -> Option<xypdf_cos::ObjRef> {
         let view = self.views.get(i)?;
         let Edit::EditTextBlock { page, .. } = view.session.pending_edit.as_ref()? else { return None };
         self.session.get(view.id)?.page_objects()?.get(*page).copied()
@@ -1249,8 +1242,8 @@ impl PdfCraftApp {
         &mut self,
         i: usize,
         before: Option<u64>,
-        committed_field: Option<pdfcraft_cos::ObjRef>,
-        paragraph_page: Option<pdfcraft_cos::ObjRef>,
+        committed_field: Option<xypdf_cos::ObjRef>,
+        paragraph_page: Option<xypdf_cos::ObjRef>,
     ) -> bool {
         let Some(before) = before else { return false };
         let Some(view) = self.views.get_mut(i) else { return false };
@@ -1308,7 +1301,7 @@ impl PdfCraftApp {
         }
     }
 
-    fn follow_scroll_field(&mut self, i: usize, target: Option<pdfcraft_cos::ObjRef>, xfa: Option<(&str, u64)>) {
+    fn follow_scroll_field(&mut self, i: usize, target: Option<xypdf_cos::ObjRef>, xfa: Option<(&str, u64)>) {
         let (Some(target), Some(view)) = (target, self.views.get_mut(i)) else { return };
         let field = self.session.get(view.id).and_then(|doc| {
             let target = match xfa {
@@ -1340,8 +1333,8 @@ impl PdfCraftApp {
         scroll
     }
 
-    fn queued_choice_form(&self, i: usize) -> Option<std::sync::Arc<Vec<pdfcraft_engine::FormField>>> {
-        use pdfcraft_engine::FieldValue::ChoiceIndices;
+    fn queued_choice_form(&self, i: usize) -> Option<std::sync::Arc<Vec<xypdf_engine::FormField>>> {
+        use xypdf_engine::FieldValue::ChoiceIndices;
         let view = self.views.get(i)?;
         if matches!(view.session.pending_edit, Some(Edit::SetFieldValue { value: ChoiceIndices(_), .. })) {
             Some(self.session.get(view.id)?.form.clone())
@@ -1350,13 +1343,13 @@ impl PdfCraftApp {
         }
     }
 
-    fn remap_queued_choice(&mut self, i: usize, old_form: Option<&[pdfcraft_engine::FormField]>) {
-        use pdfcraft_engine::FieldValue::ChoiceIndices;
+    fn remap_queued_choice(&mut self, i: usize, old_form: Option<&[xypdf_engine::FormField]>) {
+        use xypdf_engine::FieldValue::ChoiceIndices;
         if let Some(old_form) = old_form
             && let Some(view) = self.views.get_mut(i)
             && let Some(Edit::SetFieldValue { name, value: ChoiceIndices(picked) }) = view.session.pending_edit.as_mut()
         {
-            let field = |form: &[pdfcraft_engine::FormField]| form.iter().position(|field| field.name == *name);
+            let field = |form: &[xypdf_engine::FormField]| form.iter().position(|field| field.name == *name);
             let options = field(old_form).and_then(|old| {
                 let new_form = &self.session.get(view.id)?.form;
                 let new = field(new_form)?;
@@ -1384,7 +1377,7 @@ impl PdfCraftApp {
     }
 
     /// A button reset or Clear discards the drafts it covers in every view of this document.
-    pub(crate) fn discard_form_typing(&mut self, id: pdfcraft_engine::DocId, names: Option<&[String]>) {
+    pub(crate) fn discard_form_typing(&mut self, id: xypdf_engine::DocId, names: Option<&[String]>) {
         let covers = |name: &str| names.is_none_or(|names| names.iter().any(|field| field == name));
         for view in self.views.iter_mut().filter(|view| view.id == id) {
             let session = &mut view.session;
@@ -1416,7 +1409,7 @@ impl PdfCraftApp {
             session
                 .forms
                 .triggers
-                .retain(|((name, ..), trigger)| !matches!(trigger, pdfcraft_engine::FieldTrigger::MouseUp) || !canceled_writes.contains(name));
+                .retain(|((name, ..), trigger)| !matches!(trigger, xypdf_engine::FieldTrigger::MouseUp) || !canceled_writes.contains(name));
         }
     }
 
@@ -1676,7 +1669,7 @@ impl PdfCraftApp {
     ///
     /// Each tab of the document holds typing of its own (split view). The tab in use stays active
     /// when the others have been committed.
-    pub(crate) fn commit_typing_in(&mut self, ctx: &egui::Context, id: pdfcraft_engine::DocId) -> bool {
+    pub(crate) fn commit_typing_in(&mut self, ctx: &egui::Context, id: xypdf_engine::DocId) -> bool {
         let keep = self.active_ids().filter(|(_, active)| *active == id).and_then(|(i, _)| self.views.get(i)).map(|v| v.pane.key);
         // A prior tab can run scripts that reorder the list before this tab's pick is applied.
         let tabs: Vec<_> = self
@@ -1704,7 +1697,7 @@ impl PdfCraftApp {
     }
 
     /// [`Self::commit_typing_in`] for one tab of the document.
-    fn commit_typing_of_tab(&mut self, ctx: &egui::Context, i: usize, id: pdfcraft_engine::DocId) -> bool {
+    fn commit_typing_of_tab(&mut self, ctx: &egui::Context, i: usize, id: xypdf_engine::DocId) -> bool {
         // Added text the standard fonts can't draw can't be saved: show it rather than drop it.
         // Its page is brought into view, so the text, the warning and Discard are on screen.
         let blocked = self.views.get_mut(i).and_then(|v| {
@@ -1740,7 +1733,7 @@ impl PdfCraftApp {
     /// The Edit a PDF ▸ Text boxes (new text, and a paragraph open for editing) commit on
     /// click-away. Save does that first, so the typed text is in the file instead of being left
     /// open on the screen (#3496).
-    fn commit_open_text_edits(&mut self, ctx: &egui::Context, i: usize, id: pdfcraft_engine::DocId) -> bool {
+    fn commit_open_text_edits(&mut self, ctx: &egui::Context, i: usize, id: xypdf_engine::DocId) -> bool {
         let Some(doc) = self.session.get(id) else { return true };
         let Some(view) = self.views.get_mut(i) else { return true };
         // Both are taken out of the view before either edit runs, so keep what is needed to put
@@ -1763,7 +1756,7 @@ impl PdfCraftApp {
 
     /// The Fill & Sign type box commits on click-away. Save does that first, so the text is in
     /// the file (and can be flattened) instead of being left on the screen.
-    fn commit_open_fill_text(&mut self, ctx: &egui::Context, i: usize, id: pdfcraft_engine::DocId) -> bool {
+    fn commit_open_fill_text(&mut self, ctx: &egui::Context, i: usize, id: xypdf_engine::DocId) -> bool {
         let Some(tb) = self.views.get(i).and_then(|v| v.session.fill_text.clone()) else { return true };
         if tb.text.trim().is_empty() {
             if let Some(view) = self.views.get_mut(i) {
@@ -1787,7 +1780,7 @@ impl PdfCraftApp {
 
     /// When the preference is on, bake Fill & Sign marks before the bytes are written.
     /// Returns false when the document is not allowed to change (nothing is written).
-    fn flatten_fill_sign_for_save(&mut self, ctx: &egui::Context, id: pdfcraft_engine::DocId) -> bool {
+    fn flatten_fill_sign_for_save(&mut self, ctx: &egui::Context, id: xypdf_engine::DocId) -> bool {
         if !self.flatten_fill_sign_on_save {
             return true;
         }
@@ -1835,9 +1828,9 @@ fn rect_matches(a: [f64; 4], b: [f64; 4]) -> bool {
 fn re_resolve_image_selection(
     view: &mut crate::DocView,
     page: usize,
-    target: &pdfcraft_engine::PageImage,
+    target: &xypdf_engine::PageImage,
     ambiguous_before: bool,
-    page_images: &[pdfcraft_engine::PageImage],
+    page_images: &[xypdf_engine::PageImage],
 ) {
     let exact_matches: Vec<usize> = page_images
         .iter()
@@ -1897,8 +1890,8 @@ fn signatures_changed_after_edit(
     ctx: &egui::Context,
     view: &mut crate::DocView,
     edit: &Edit,
-    info: &pdfcraft_render::DocInfo,
-    annots_before: &[pdfcraft_render::Annotation],
+    info: &xypdf_render::DocInfo,
+    annots_before: &[xypdf_render::Annotation],
     form_unbaked: Option<Vec<(String, usize)>>,
     one_page: Option<usize>,
 ) {
@@ -1919,13 +1912,7 @@ fn signatures_changed_after_edit(
 /// A comment or content edit changes one page, `page`: keep every other raster. Opening, closing
 /// or moving a pop-up changes none: the window is drawn over the page, and a /Popup annotation
 /// paints nothing in the raster (ISO 32000-2 §12.5.6.14).
-fn one_page_changed(
-    view: &mut crate::DocView,
-    edit: &Edit,
-    page: usize,
-    annots_before: &[pdfcraft_render::Annotation],
-    info: &pdfcraft_render::DocInfo,
-) {
+fn one_page_changed(view: &mut crate::DocView, edit: &Edit, page: usize, annots_before: &[xypdf_render::Annotation], info: &xypdf_render::DocInfo) {
     if !matches!(edit, Edit::SetAnnotationPopup { .. }) {
         view.page_changed(page);
     }
@@ -1946,7 +1933,7 @@ fn places_fill_text(edit: &Edit, draft: &crate::fill_sign::TypeBox) -> bool {
     };
     edits.iter().any(|edit| {
         matches!(edit, Edit::AddAnnotation(a)
-            if a.page == draft.page && a.contents == draft.text && matches!(a.shape, pdfcraft_engine::Shape::Typewriter { .. }))
+            if a.page == draft.page && a.contents == draft.text && matches!(a.shape, xypdf_engine::Shape::Typewriter { .. }))
     })
 }
 
@@ -2008,7 +1995,7 @@ fn is_form_edit(edit: &Edit) -> bool {
     )
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Carry out a Bookmarks-panel action as an undoable edit.
     pub fn bookmark_action(&mut self, ctx: &egui::Context, action: crate::panels::BmAction) {
         use crate::panels::BmAction as A;
@@ -2104,11 +2091,11 @@ impl PdfCraftApp {
     }
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Put the bookmark at `path` and its subtree on the bookmark clipboard. `Some(true)` when
     /// bookmarks nested too deep to list were left out; `None` if it could not be read (the reason
     /// is shown).
-    fn copy_bookmark(&mut self, id: pdfcraft_engine::DocId, path: &[usize]) -> Option<bool> {
+    fn copy_bookmark(&mut self, id: xypdf_engine::DocId, path: &[usize]) -> Option<bool> {
         match self.session.outline_tree(id, path) {
             Some(Ok(tree)) => {
                 if tree.truncated {
@@ -2127,10 +2114,10 @@ impl PdfCraftApp {
 
     /// Paste the bookmark clipboard as one undoable edit. Bookmarks whose page this document lacks
     /// arrive without a destination, and the toast says how many.
-    fn paste_bookmarks(&mut self, ctx: &egui::Context, id: pdfcraft_engine::DocId, parent: Vec<usize>, index: usize) {
+    fn paste_bookmarks(&mut self, ctx: &egui::Context, id: xypdf_engine::DocId, parent: Vec<usize>, index: usize) {
         let Some(bookmarks) = self.bookmark_clipboard.clone() else { return };
         let pages = self.session.get(id).map_or(0, |d| d.info.pages.len());
-        let unmapped = pdfcraft_engine::outline_unmapped(&bookmarks, pages).len();
+        let unmapped = xypdf_engine::outline_unmapped(&bookmarks, pages).len();
         if self.apply_edit(ctx, Edit::ImportBookmarks { parent, index, bookmarks, replace: false }) && unmapped > 0 {
             let n = u64::try_from(unmapped).unwrap_or(u64::MAX);
             self.notify(crate::i18n::trn(
@@ -2150,7 +2137,7 @@ fn step_typing(
     history: &mut crate::edit_text_ui::TypingHistory,
     text: &mut String,
     selection: &mut Option<craft::text::ui::editor::TextSelection>,
-    aligns: &mut Vec<Option<pdfcraft_engine::TextAlign>>,
+    aligns: &mut Vec<Option<xypdf_engine::TextAlign>>,
     step: Step,
 ) -> bool {
     let mut now = crate::edit_text_ui::Typed::of(std::mem::take(text), selection.take(), std::mem::take(aligns));
@@ -2172,7 +2159,7 @@ mod fill_text_placement_tests {
     #[test]
     fn a_batched_fill_text_placement_finishes_the_draft_once() {
         let ctx = egui::Context::default();
-        let mut app = PdfCraftApp::new(&ctx);
+        let mut app = XypdfApp::new(&ctx);
         app.open_bytes(&ctx, "form.pdf", None, include_bytes!("../tests/data/form.pdf").to_vec()).unwrap();
         let draft = crate::fill_sign::TypeBox {
             page: 0,
@@ -2200,7 +2187,7 @@ mod fill_text_placement_tests {
 mod revert_draft_tests {
     use super::*;
     use crate::forms_ui::Focus;
-    use pdfcraft_engine::FieldValue;
+    use xypdf_engine::FieldValue;
 
     /// An open editor on the first widget of the field "name", holding `text` as typed.
     fn focus(text: &str) -> Focus {
@@ -2217,16 +2204,16 @@ mod revert_draft_tests {
         }
     }
 
-    fn app() -> PdfCraftApp {
-        let mut app = PdfCraftApp::for_unit_tests();
+    fn app() -> XypdfApp {
+        let mut app = XypdfApp::for_unit_tests();
         app.open_bytes(&egui::Context::default(), "source.pdf", None, include_bytes!("../tests/data/form.pdf").to_vec()).unwrap();
         app
     }
 
     /// `app` in a window, so its dialogs are drawn and answered by their buttons.
-    fn shown(app: PdfCraftApp) -> egui_kittest::Harness<'static, PdfCraftApp> {
+    fn shown(app: XypdfApp) -> egui_kittest::Harness<'static, XypdfApp> {
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
-            crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
+            crate::XypdfApp::install_runtime(&cc.egui_ctx);
             app
         });
         h.run_steps(2);
@@ -2235,30 +2222,30 @@ mod revert_draft_tests {
 
     /// Presses the button called `label` of the dialog on top (the last such node drawn: the
     /// toolbar may have one of the same name), then lets the app take the answer.
-    fn press(h: &mut egui_kittest::Harness<'static, PdfCraftApp>, label: &str) {
+    fn press(h: &mut egui_kittest::Harness<'static, XypdfApp>, label: &str) {
         use egui_kittest::kittest::Queryable;
         h.get_all_by_label(label).last().unwrap_or_else(|| panic!("no {label:?} button on screen")).click();
         h.run_steps(3);
     }
 
     /// The text of the notices posted since the last call.
-    fn posted(app: &mut PdfCraftApp) -> String {
+    fn posted(app: &mut XypdfApp) -> String {
         crate::notices::texts(app, &egui::Context::default()).join("; ")
     }
 
-    fn queue_draft(app: &mut PdfCraftApp, index: usize, text: &str) {
+    fn queue_draft(app: &mut XypdfApp, index: usize, text: &str) {
         app.views[index].session.forms.focus = Some(focus(text));
         let form = app.session.get(app.views[index].id).unwrap().form.clone();
         crate::forms_ui::commit(&mut app.views[index].session, &form);
         assert!(app.views[index].session.forms.committed.is_some() && app.views[index].session.pending_edit.is_some());
     }
 
-    fn value_of(app: &PdfCraftApp, name: &str) -> Vec<String> {
+    fn value_of(app: &XypdfApp, name: &str) -> Vec<String> {
         app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == name).unwrap().value.clone()
     }
 
     /// The typing of "name" committed as its page scrolled away, and the edit the same pass queued.
-    fn scroll_commit_and_edit(app: &mut PdfCraftApp, text: &str) {
+    fn scroll_commit_and_edit(app: &mut XypdfApp, text: &str) {
         app.views[0].session.forms.focus = Some(focus(text));
         let form = app.session.get(app.views[0].id).unwrap().form.clone();
         crate::forms_ui::commit_off_screen(&mut app.views[0].session, &form);
@@ -2376,7 +2363,7 @@ mod revert_draft_tests {
 
     #[test]
     fn dropping_a_split_draft_cannot_write_to_its_deleted_fields_twin() {
-        let mut app = PdfCraftApp::for_unit_tests();
+        let mut app = XypdfApp::for_unit_tests();
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "twins.pdf", None, twins_pdf()).unwrap();
         app.try_apply_edit(&ctx, Edit::DeleteWidget { name: "dup".into(), widget: 0 }).unwrap();
@@ -2404,12 +2391,12 @@ mod revert_draft_tests {
     fn a_split_scroll_draft_survives_xfa_relayout_and_unrelated_row_removal() {
         let ctx = egui::Context::default();
         for remove in [false, true] {
-            let mut app = PdfCraftApp::for_unit_tests();
+            let mut app = XypdfApp::for_unit_tests();
             let action = if remove { "table._row.removeInstance(0);" } else { "details.presence = 'visible';" };
             let event =
                 format!(r#"</validate><event activity="change"><script contentType="application/x-javascript">{action}</script></event></field>"#);
-            let xml = pdfcraft_xfa::fixtures::scripted_template().replacen("</validate></field>", &event, 1);
-            app.open_bytes(&ctx, "rows.pdf", None, pdfcraft_xfa::fixtures::shell(&xml)).unwrap();
+            let xml = xypdf_xfa::fixtures::scripted_template().replacen("</validate></field>", &event, 1);
+            app.open_bytes(&ctx, "rows.pdf", None, xypdf_xfa::fixtures::shell(&xml)).unwrap();
             let id = app.views[0].id;
             if remove {
                 app.session.run_javascript(id, "", Some("addRow")).unwrap();
@@ -2453,9 +2440,9 @@ mod revert_draft_tests {
     #[test]
     fn sequential_scroll_and_pass_edits_run_the_xfa_focus_exit_once() {
         let ctx = egui::Context::default();
-        let mut app = PdfCraftApp::for_unit_tests();
-        let xml = pdfcraft_xfa::fixtures::focus_template();
-        app.open_bytes(&ctx, "focus.pdf", None, pdfcraft_xfa::fixtures::shell(&xml)).unwrap();
+        let mut app = XypdfApp::for_unit_tests();
+        let xml = xypdf_xfa::fixtures::focus_template();
+        app.open_bytes(&ctx, "focus.pdf", None, xypdf_xfa::fixtures::shell(&xml)).unwrap();
         let id = app.views[0].id;
         let form = app.session.get(id).unwrap().form.clone();
         let field = form.iter().find(|f| f.name == "probe").unwrap();
@@ -2472,9 +2459,9 @@ mod revert_draft_tests {
     #[test]
     fn a_pass_first_batch_keeps_its_xfa_focus_exit_through_the_scroll_commit() {
         let ctx = egui::Context::default();
-        let mut app = PdfCraftApp::for_unit_tests();
-        let xml = pdfcraft_xfa::fixtures::focus_template();
-        app.open_bytes(&ctx, "focus.pdf", None, pdfcraft_xfa::fixtures::shell(&xml)).unwrap();
+        let mut app = XypdfApp::for_unit_tests();
+        let xml = xypdf_xfa::fixtures::focus_template();
+        app.open_bytes(&ctx, "focus.pdf", None, xypdf_xfa::fixtures::shell(&xml)).unwrap();
         let id = app.views[0].id;
         let form = app.session.get(id).unwrap().form.clone();
         let probe = form.iter().find(|f| f.name == "probe").unwrap();
@@ -2495,10 +2482,10 @@ mod revert_draft_tests {
     #[test]
     fn a_scroll_draft_does_not_follow_a_removed_xfa_instances_path() {
         let ctx = egui::Context::default();
-        let mut app = PdfCraftApp::for_unit_tests();
-        let xml = pdfcraft_xfa::fixtures::scripted_template()
+        let mut app = XypdfApp::for_unit_tests();
+        let xml = xypdf_xfa::fixtures::scripted_template()
             .replace("if (table._row.count > 1) { table._row.removeInstance(table._row.count - 1); }", "table._row.removeInstance(0);");
-        app.open_bytes(&ctx, "rows.pdf", None, pdfcraft_xfa::fixtures::shell(&xml)).unwrap();
+        app.open_bytes(&ctx, "rows.pdf", None, xypdf_xfa::fixtures::shell(&xml)).unwrap();
         let id = app.views[0].id;
         app.session.run_javascript(id, "", Some("addRow")).unwrap();
         let som = "form[0].page1[0].table[0].row[0].amount[0]";
@@ -2527,7 +2514,7 @@ mod revert_draft_tests {
                 &ctx,
                 Edit::SetFieldProps {
                     name: "city".into(),
-                    props: Box::new(pdfcraft_engine::FieldProps { default_value: Some(Some("7".into())), ..Default::default() }),
+                    props: Box::new(xypdf_engine::FieldProps { default_value: Some(Some("7".into())), ..Default::default() }),
                 },
             ));
             assert!(app.apply_edit(&ctx, Edit::SetFieldValue { name: "city".into(), value: FieldValue::Text("99".into()) }));
@@ -2556,7 +2543,7 @@ mod revert_draft_tests {
             Edit::AddField {
                 page: 0,
                 rect: [20.0, 50.0, 200.0, 100.0],
-                kind: pdfcraft_engine::NewField::Combo { options: vec!["Oslo".into()], editable: true },
+                kind: xypdf_engine::NewField::Combo { options: vec!["Oslo".into()], editable: true },
                 name: Some("place".into()),
             }
         ));
@@ -2606,8 +2593,8 @@ mod revert_draft_tests {
             &ctx,
             Edit::SetFieldProps {
                 name: "name".into(),
-                props: Box::new(pdfcraft_engine::FieldProps {
-                    format: Some(pdfcraft_engine::form_scripts::Format::Date("mm/dd/yyyy".into())),
+                props: Box::new(xypdf_engine::FieldProps {
+                    format: Some(xypdf_engine::form_scripts::Format::Date("mm/dd/yyyy".into())),
                     ..Default::default()
                 }),
             }
@@ -2622,13 +2609,13 @@ mod revert_draft_tests {
         assert_eq!(value_of(&app, "city"), ["Oslo"], "the other edit is not lost");
     }
 
-    fn date_format_on_name(app: &mut PdfCraftApp, ctx: &egui::Context) {
+    fn date_format_on_name(app: &mut XypdfApp, ctx: &egui::Context) {
         assert!(app.apply_edit(
             ctx,
             Edit::SetFieldProps {
                 name: "name".into(),
-                props: Box::new(pdfcraft_engine::FieldProps {
-                    format: Some(pdfcraft_engine::form_scripts::Format::Date("mm/dd/yyyy".into())),
+                props: Box::new(xypdf_engine::FieldProps {
+                    format: Some(xypdf_engine::form_scripts::Format::Date("mm/dd/yyyy".into())),
                     ..Default::default()
                 }),
             }
@@ -2690,10 +2677,10 @@ mod revert_draft_tests {
         let mut app = app();
         let view = &mut app.views[0];
         let id = view.id;
-        let set = |name: &str| Edit::SetFieldValue { name: name.into(), value: pdfcraft_engine::FieldValue::Text("typed".into()) };
+        let set = |name: &str| Edit::SetFieldValue { name: name.into(), value: xypdf_engine::FieldValue::Text("typed".into()) };
         view.session.pending_edit = Some(Edit::Batch { label: "Edit field".into(), edits: vec![set("name"), set("covered"), set("other")] });
-        view.session.forms.triggers.push((("covered".into(), 1, 0), pdfcraft_engine::FieldTrigger::MouseUp));
-        view.session.forms.triggers.push((("other".into(), 2, 0), pdfcraft_engine::FieldTrigger::MouseUp));
+        view.session.forms.triggers.push((("covered".into(), 1, 0), xypdf_engine::FieldTrigger::MouseUp));
+        view.session.forms.triggers.push((("other".into(), 2, 0), xypdf_engine::FieldTrigger::MouseUp));
         app.discard_form_typing(id, Some(&["name".into(), "covered".into()]));
         let session = &app.views[0].session;
         let Some(Edit::Batch { edits, .. }) = &session.pending_edit else { panic!("unrelated write was discarded") };
@@ -2728,7 +2715,7 @@ mod revert_draft_tests {
                 Edit::AddField {
                     page: 0,
                     rect: [20.0, 50.0, 200.0, 100.0],
-                    kind: pdfcraft_engine::NewField::List { options: vec!["Red".into(), "Blue".into()], multi: false },
+                    kind: xypdf_engine::NewField::List { options: vec!["Red".into(), "Blue".into()], multi: false },
                     name: Some("colour".into()),
                 },
             ));
@@ -2775,7 +2762,7 @@ mod revert_draft_tests {
         scroll_commit_and_edit(&mut app, "12/");
         app.views[0].session.pending_edit = Some(Edit::SetFieldProps {
             name: "name".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { read_only: Some(true), ..Default::default() }),
+            props: Box::new(xypdf_engine::FieldProps { read_only: Some(true), ..Default::default() }),
         });
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, true, true));
         let session = &app.views[0].session;
@@ -2790,7 +2777,7 @@ mod revert_draft_tests {
         scroll_commit_and_edit(&mut app, "12/");
         app.views[0].session.pending_edit = Some(Edit::SetFieldProps {
             name: "name".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { name: Some("deadline".into()), ..Default::default() }),
+            props: Box::new(xypdf_engine::FieldProps { name: Some("deadline".into()), ..Default::default() }),
         });
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, true, true));
         let draft = app.views[0].session.forms.focus.as_ref().unwrap();
@@ -2852,7 +2839,7 @@ mod revert_draft_tests {
         scroll_commit_and_edit(&mut app, "Typed");
         app.views[0].session.pending_edit = None;
         if let Some((_, draft)) = app.views[0].session.forms.scroll_commit.as_mut() {
-            draft.obj = Some(pdfcraft_cos::ObjRef { num: 999_999, generation: 0 });
+            draft.obj = Some(xypdf_cos::ObjRef { num: 999_999, generation: 0 });
         }
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, false, false));
         assert_eq!(value_of(&app, "name"), ["Typed"]);
@@ -2877,7 +2864,7 @@ mod revert_draft_tests {
     fn a_duplicate_field_pass_edit_is_applied_before_the_scroll_commit() {
         let mut app = app();
         let ctx = egui::Context::default();
-        let widgets = |app: &PdfCraftApp| app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "city").unwrap().widgets.len();
+        let widgets = |app: &XypdfApp| app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "city").unwrap().widgets.len();
         app.try_apply_edit(&ctx, Edit::InsertBlankPage { at: 1, width: 612.0, height: 792.0 }).unwrap();
         let before = widgets(&app);
         scroll_commit_and_edit(&mut app, "Typed");
@@ -2927,7 +2914,7 @@ mod revert_draft_tests {
         scroll_commit_and_edit(&mut app, "12/");
         app.views[0].session.pending_edit = None;
         if let Some((_, draft)) = app.views[0].session.forms.scroll_commit.as_mut() {
-            draft.obj = Some(pdfcraft_cos::ObjRef { num: 999_999, generation: 0 });
+            draft.obj = Some(xypdf_cos::ObjRef { num: 999_999, generation: 0 });
         }
         let real = app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().obj;
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, false, true));
@@ -2948,16 +2935,16 @@ mod revert_draft_tests {
             Edit::SetFieldScript { name: "city".into(), event: "mouse_up".into(), script: Some("this.getField(\"city\").value = \"Ran\";".into()) }
         ));
         let city = app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "city").unwrap().obj;
-        let trigger = ("city".to_owned(), pdfcraft_engine::js::field_object_id(city), 0);
+        let trigger = ("city".to_owned(), xypdf_engine::js::field_object_id(city), 0);
         // Control: a trigger whose queued edit landed does run.
         app.views[0].session.pending_edit = Some(Edit::SetFieldValue { name: "name".into(), value: FieldValue::Text("01/02/2020".into()) });
-        app.views[0].session.forms.triggers.push((trigger.clone(), pdfcraft_engine::FieldTrigger::MouseUp));
+        app.views[0].session.forms.triggers.push((trigger.clone(), xypdf_engine::FieldTrigger::MouseUp));
         app.process_pending_edits(&ctx);
         assert_eq!(value_of(&app, "city"), ["Ran"], "the script ran");
         app.apply_edit(&ctx, Edit::SetFieldValue { name: "city".into(), value: FieldValue::Text("Oslo".into()) });
         // The refused toggle and a field tool in one frame.
         app.views[0].session.pending_edit = Some(Edit::SetFieldValue { name: "name".into(), value: FieldValue::Text("12/".into()) });
-        app.views[0].session.forms.triggers.push((trigger, pdfcraft_engine::FieldTrigger::MouseUp));
+        app.views[0].session.forms.triggers.push((trigger, xypdf_engine::FieldTrigger::MouseUp));
         assert_eq!(app.run_form_command(&ctx, "form.add.text", Some(0)), Some(true));
         app.process_pending_edits(&ctx);
         assert_eq!(value_of(&app, "city"), ["Oslo"], "the refused click's Mouse Up did not run");
@@ -3082,7 +3069,7 @@ mod revert_draft_tests {
     }
 
     /// "name" with a second widget on a new page, and `text` committed off screen for its first widget.
-    fn two_widgets_with_commit(app: &mut PdfCraftApp, ctx: &egui::Context, text: &str, widget: usize) {
+    fn two_widgets_with_commit(app: &mut XypdfApp, ctx: &egui::Context, text: &str, widget: usize) {
         app.try_apply_edit(ctx, Edit::InsertBlankPage { at: 1, width: 612.0, height: 792.0 }).unwrap();
         app.try_apply_edit(ctx, Edit::DuplicateField { name: "name".into(), pages: vec![1] }).unwrap();
         let mut draft = focus(text);
@@ -3115,7 +3102,7 @@ mod revert_draft_tests {
         let rect = [30.0, 40.0, 160.0, 62.0];
         app.views[0].session.pending_edit = Some(Edit::SetFieldProps {
             name: "name".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { rect: Some((1, rect)), ..Default::default() }),
+            props: Box::new(xypdf_engine::FieldProps { rect: Some((1, rect)), ..Default::default() }),
         });
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, true, false));
         app.undo(&ctx);
@@ -3133,7 +3120,7 @@ mod revert_draft_tests {
         let rect = [30.0, 40.0, 160.0, 62.0];
         app.views[0].session.pending_edit = Some(Edit::SetFieldProps {
             name: "name".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { name: Some("deadline".into()), rect: Some((1, rect)), ..Default::default() }),
+            props: Box::new(xypdf_engine::FieldProps { name: Some("deadline".into()), rect: Some((1, rect)), ..Default::default() }),
         });
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, true, false));
         assert_eq!(value_of(&app, "deadline"), ["Typed"]);
@@ -3246,8 +3233,8 @@ mod revert_draft_tests {
         out
     }
 
-    fn twins_with_refused_draft_on_b(pending: Edit) -> (PdfCraftApp, egui::Context) {
-        let mut app = PdfCraftApp::for_unit_tests();
+    fn twins_with_refused_draft_on_b(pending: Edit) -> (XypdfApp, egui::Context) {
+        let mut app = XypdfApp::for_unit_tests();
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "twins.pdf", None, twins_pdf()).unwrap();
         let form = app.session.get(app.views[0].id).unwrap().form.clone();
@@ -3305,8 +3292,8 @@ mod revert_draft_tests {
     /// Twins as `twins_with_refused_draft_on_b`, but with a draft built to order: `delete_a_first` removes widget 0 of
     /// A beforehand (A has one widget left), `obj` is how it names the field,
     /// `widget` its widget.
-    fn twins_with_draft(delete_a_first: bool, obj: Option<pdfcraft_cos::ObjRef>, widget: usize, pending: Edit) -> (PdfCraftApp, egui::Context) {
-        let mut app = PdfCraftApp::for_unit_tests();
+    fn twins_with_draft(delete_a_first: bool, obj: Option<xypdf_cos::ObjRef>, widget: usize, pending: Edit) -> (XypdfApp, egui::Context) {
+        let mut app = XypdfApp::for_unit_tests();
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "twins.pdf", None, twins_pdf()).unwrap();
         if delete_a_first {
@@ -3326,7 +3313,7 @@ mod revert_draft_tests {
 
     /// The `name` field grown to `n` widgets (one per page), a date format on it, a refused draft on `widget`, and
     /// `edits` queued as a Batch.
-    fn name_field_batch(n: usize, widget: usize, edits: Vec<Edit>) -> (PdfCraftApp, egui::Context) {
+    fn name_field_batch(n: usize, widget: usize, edits: Vec<Edit>) -> (XypdfApp, egui::Context) {
         let mut app = app();
         let ctx = egui::Context::default();
         date_format_on_name(&mut app, &ctx);
@@ -3378,7 +3365,7 @@ mod revert_draft_tests {
     /// An object that is not in the form any more still follows the delete, by name.
     #[test]
     fn a_draft_with_a_stale_object_follows_a_delete_by_name() {
-        let stale = Some(pdfcraft_cos::ObjRef { num: 999_999, generation: 0 });
+        let stale = Some(xypdf_cos::ObjRef { num: 999_999, generation: 0 });
         let (mut app, ctx) = twins_with_draft(false, stale, 1, del("dup", 1));
         assert_eq!(app.apply_queued_edit(&ctx, 0), (true, true, true));
         let form = &app.session.get(app.views[0].id).unwrap().form;
@@ -3436,9 +3423,9 @@ mod revert_draft_tests {
     /// typed value still lands.
     #[test]
     fn a_refused_delete_widget_leaves_the_scroll_commit_alone() {
-        let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(include_bytes!("../tests/data/form.pdf").to_vec())).unwrap();
-        doc.set_encryption(&pdfcraft_cos::NewEncryption {
-            algorithm: pdfcraft_cos::Algorithm::Aes256,
+        let mut doc = xypdf_cos::Document::open(std::sync::Arc::new(include_bytes!("../tests/data/form.pdf").to_vec())).unwrap();
+        doc.set_encryption(&xypdf_cos::NewEncryption {
+            algorithm: xypdf_cos::Algorithm::Aes256,
             user_password: "",
             owner_password: "owner",
             permissions: -1 ^ 8,
@@ -3446,8 +3433,8 @@ mod revert_draft_tests {
             seed: [5; 32],
         })
         .unwrap();
-        let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
-        let mut app = PdfCraftApp::for_unit_tests();
+        let bytes = xypdf_cos::write_full(&doc, &Default::default()).unwrap();
+        let mut app = XypdfApp::for_unit_tests();
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "restricted.pdf", None, bytes).unwrap();
         app.views[0].session.forms.focus = Some(focus("Typed"));
@@ -3463,9 +3450,9 @@ mod revert_draft_tests {
     /// stays on widget 1 (it must not follow a delete that did not happen) and the editor reopens there.
     #[test]
     fn a_refused_delete_widget_does_not_move_the_draft_of_a_two_widget_field() {
-        let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(twins_pdf())).unwrap();
-        doc.set_encryption(&pdfcraft_cos::NewEncryption {
-            algorithm: pdfcraft_cos::Algorithm::Aes256,
+        let mut doc = xypdf_cos::Document::open(std::sync::Arc::new(twins_pdf())).unwrap();
+        doc.set_encryption(&xypdf_cos::NewEncryption {
+            algorithm: xypdf_cos::Algorithm::Aes256,
             user_password: "",
             owner_password: "owner",
             permissions: -1 ^ 8,
@@ -3473,8 +3460,8 @@ mod revert_draft_tests {
             seed: [5; 32],
         })
         .unwrap();
-        let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
-        let mut app = PdfCraftApp::for_unit_tests();
+        let bytes = xypdf_cos::write_full(&doc, &Default::default()).unwrap();
+        let mut app = XypdfApp::for_unit_tests();
         let ctx = egui::Context::default();
         app.open_bytes(&ctx, "restricted.pdf", None, bytes).unwrap();
         let form = app.session.get(app.views[0].id).unwrap().form.clone();
@@ -3537,10 +3524,10 @@ mod revert_draft_tests {
         date_format_on_name(&mut app, &ctx);
         app.try_apply_edit(&ctx, Edit::InsertBlankPage { at: 1, width: 612.0, height: 792.0 }).unwrap();
         app.try_apply_edit(&ctx, Edit::DuplicateField { name: "name".into(), pages: vec![1] }).unwrap();
-        let widgets = |app: &PdfCraftApp| app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().widgets.len();
+        let widgets = |app: &XypdfApp| app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().widgets.len();
         assert_eq!(widgets(&app), 2);
         let page_of =
-            |app: &PdfCraftApp, w: usize| app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().widgets[w].page;
+            |app: &XypdfApp, w: usize| app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "name").unwrap().widgets[w].page;
         let second_page = page_of(&app, 1);
         let mut draft = focus("12/");
         draft.widget = 1;
@@ -3591,7 +3578,7 @@ mod revert_draft_tests {
             Edit::AddField {
                 page: 0,
                 rect: [20.0, 50.0, 200.0, 100.0],
-                kind: pdfcraft_engine::NewField::Text { multiline: false },
+                kind: xypdf_engine::NewField::Text { multiline: false },
                 name: Some("other".into()),
             },
         )
@@ -3709,7 +3696,7 @@ mod revert_draft_tests {
             return;
         }
         let mut app = app();
-        let fill = |app: &mut PdfCraftApp, text: &str| {
+        let fill = |app: &mut XypdfApp, text: &str| {
             app.apply_edit(&egui::Context::default(), Edit::SetFieldValue { name: "name".into(), value: FieldValue::Text(text.into()) })
         };
         assert!(fill(&mut app, "张三"));
@@ -3752,15 +3739,15 @@ mod revert_draft_tests {
     #[test]
     fn saving_on_close_keeps_text_typed_into_a_new_text_box() {
         use crate::content_ui::{TextDraft, default_style};
-        use pdfcraft_engine::AddedContent;
+        use xypdf_engine::AddedContent;
         for quit in [false, true] {
-            let dir = std::env::temp_dir().join(format!("pdfcraft-ui-new-text-{}-{quit}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("xypdf-ui-new-text-{}-{quit}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             let path = dir.join("source.pdf").to_string_lossy().into_owned();
             let bytes = include_bytes!("../tests/data/form.pdf").to_vec();
             std::fs::write(&path, &bytes).unwrap();
-            let mut app = PdfCraftApp::for_unit_tests();
+            let mut app = XypdfApp::for_unit_tests();
             app.open_bytes(&egui::Context::default(), "source.pdf", Some(path.clone()), bytes).unwrap();
             let rect = [72.0, 72.0, 272.0, 92.0];
             let mut draft = TextDraft::new(0, None, rect, "Typed".into(), default_style());
@@ -3785,7 +3772,7 @@ mod revert_draft_tests {
             press(&mut h, &save);
             assert!(h.state().views.is_empty(), "the tab closes once saved");
 
-            let mut reopened = PdfCraftApp::for_unit_tests();
+            let mut reopened = XypdfApp::for_unit_tests();
             reopened.open_bytes(&egui::Context::default(), "source.pdf", Some(path.clone()), std::fs::read(&path).unwrap()).unwrap();
             let doc = reopened.session.get(reopened.views[0].id).unwrap();
             assert!(doc.added().iter().any(|a| matches!(&a.content, AddedContent::Text(t) if t.text == "Typed")), "quit: {quit}");
@@ -3797,11 +3784,10 @@ mod revert_draft_tests {
     /// is the saved one again, and nothing changes it after.
     #[test]
     fn revert_runs_no_exit_for_the_field_that_had_the_focus() {
-        let mut app = PdfCraftApp::for_unit_tests();
-        app.open_bytes(&egui::Context::default(), "focus.pdf", None, pdfcraft_xfa::fixtures::shell(&pdfcraft_xfa::fixtures::focus_template()))
-            .unwrap();
+        let mut app = XypdfApp::for_unit_tests();
+        app.open_bytes(&egui::Context::default(), "focus.pdf", None, xypdf_xfa::fixtures::shell(&xypdf_xfa::fixtures::focus_template())).unwrap();
         let id = app.views[0].id;
-        let count = |app: &PdfCraftApp, name: &str| {
+        let count = |app: &XypdfApp, name: &str| {
             app.session.get(id).unwrap().form.iter().find(|f| f.name == name).and_then(|f| f.value.first().cloned()).unwrap_or_default()
         };
         app.views[0].session.forms.focus = Some(Focus { name: "probe".into(), ..focus("") });
@@ -3819,10 +3805,9 @@ mod revert_draft_tests {
     /// field) runs them before anything reads the document: `hint`'s enter clears its "Type here".
     #[test]
     fn committing_the_form_runs_the_focus_scripts_of_a_move_not_yet_run() {
-        let mut app = PdfCraftApp::for_unit_tests();
-        app.open_bytes(&egui::Context::default(), "focus.pdf", None, pdfcraft_xfa::fixtures::shell(&pdfcraft_xfa::fixtures::focus_template()))
-            .unwrap();
-        let hint = |app: &PdfCraftApp| {
+        let mut app = XypdfApp::for_unit_tests();
+        app.open_bytes(&egui::Context::default(), "focus.pdf", None, xypdf_xfa::fixtures::shell(&xypdf_xfa::fixtures::focus_template())).unwrap();
+        let hint = |app: &XypdfApp| {
             app.session
                 .get(app.views[0].id)
                 .unwrap()
@@ -3865,13 +3850,13 @@ mod revert_draft_tests {
         }
         pdf.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
         for (typed, shown) in [(false, "new"), (true, "typed")] {
-            let mut app = PdfCraftApp::for_unit_tests();
+            let mut app = XypdfApp::for_unit_tests();
             app.open_bytes(&egui::Context::default(), "hot.pdf", None, pdf.clone()).unwrap();
             let hot = app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "hot").unwrap().obj;
             let text = if typed { "typed" } else { "old" };
             app.views[0].session.forms.focus = Some(Focus { text: text.into(), picked: vec!["old".into()], ..focus("") });
-            let hot = ("hot".to_string(), pdfcraft_engine::js::field_object_id(hot), 0);
-            app.views[0].session.forms.triggers.push((hot, pdfcraft_engine::FieldTrigger::MouseEnter));
+            let hot = ("hot".to_string(), xypdf_engine::js::field_object_id(hot), 0);
+            app.views[0].session.forms.triggers.push((hot, xypdf_engine::FieldTrigger::MouseEnter));
             app.run_field_triggers(&egui::Context::default(), 0);
             assert_eq!(app.views[0].session.forms.focus.as_ref().map(|f| f.text.as_str()), Some(shown), "typed: {typed}");
         }
@@ -3962,14 +3947,14 @@ mod revert_draft_tests {
             matches!(&app.views[0].session.pending_edit, Some(Edit::SetFieldValue { name, value: FieldValue::Text(text) }) if name == "name" && text == "Queued draft")
         );
         assert_eq!(app.active_ids(), Some((0, source)));
-        assert_eq!(posted(&mut app), pdfcraft_engine::EditError::NoDocument.to_string());
+        assert_eq!(posted(&mut app), xypdf_engine::EditError::NoDocument.to_string());
     }
 }
 
 #[cfg(test)]
 mod content_page_tests {
     use super::content_page;
-    use pdfcraft_engine::{Edit, ObjectKind, ObjectTarget};
+    use xypdf_engine::{Edit, ObjectKind, ObjectTarget};
 
     /// Single-page content edits keep every other page's rasters; anything else still
     /// invalidates the whole document.

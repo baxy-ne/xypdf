@@ -81,7 +81,7 @@ pub enum QuickTool {
     /// Edit a PDF ▸ Edit text: click a line of existing text to edit it.
     EditText,
     /// Add a stamp: click to place this stamp.
-    Stamp(pdfcraft_engine::StampKind),
+    Stamp(xypdf_engine::StampKind),
     /// A custom stamp from the library (its index).
     CustomStamp(usize),
     /// Edit a PDF ▸ Link: draw link areas, select and edit links.
@@ -116,7 +116,7 @@ pub struct PagePropsDraft {
     pub doc: DocId,
     pub generation: u64,
     pub pages: Vec<usize>,
-    pub before: Option<pdfcraft_engine::TabOrder>,
+    pub before: Option<xypdf_engine::TabOrder>,
 }
 
 /// Copied comments: their XFDF (each with its replies), for `Edit::PasteComments`.
@@ -145,7 +145,7 @@ pub struct PageClip {
     /// Create ▸ Clipboard treats a page-copy marker on the system clipboard as the page copy
     /// rather than newer text.
     pub(crate) clipboard_marker: String,
-    /// Newer text or image copied inside PdfCraft since these pages were copied.
+    /// Newer text or image copied inside xypdf since these pages were copied.
     pub(crate) superseded_by_clip: Option<crate::create_ui::Clip>,
 }
 
@@ -176,7 +176,7 @@ impl PageClip {
 /// One page of a whole-document copy: its text as read for display, to read, or not to try
 /// (reading it failed before).
 pub(crate) enum CopyPage {
-    Read(std::sync::Arc<pdfcraft_render::PageText>),
+    Read(std::sync::Arc<xypdf_render::PageText>),
     ToRead,
     Skip,
 }
@@ -194,7 +194,7 @@ pub(crate) struct DocumentCopyJob {
     /// text taken so far, and the renderer the pages so far were read with.
     next: usize,
     out: String,
-    renderer: Option<pdfcraft_render::PageRenderer>,
+    renderer: Option<xypdf_render::PageRenderer>,
 }
 
 /// What a run of a [`DocumentCopyJob`] left: the copy's text, or the job to go on with.
@@ -204,7 +204,7 @@ pub(crate) enum CopyStep {
 }
 
 impl DocumentCopyJob {
-    pub(crate) fn of(v: &DocView, doc: &pdfcraft_engine::Document) -> DocumentCopyJob {
+    pub(crate) fn of(v: &DocView, doc: &xypdf_engine::Document) -> DocumentCopyJob {
         let pages = (0..v.page_count())
             .map(|p| match v.session.texts.get(&p) {
                 Some(t) => CopyPage::Read(t.clone()),
@@ -227,7 +227,7 @@ impl DocumentCopyJob {
 
     /// A copy of the reading-order text `span` covers: its pages as [`Self::of`] takes them, every
     /// other page skipped.
-    pub(crate) fn of_selection(v: &DocView, doc: &pdfcraft_engine::Document, span: crate::canvas::TextSpan) -> DocumentCopyJob {
+    pub(crate) fn of_selection(v: &DocView, doc: &xypdf_engine::Document, span: crate::canvas::TextSpan) -> DocumentCopyJob {
         let mut job = DocumentCopyJob::of(v, doc);
         for (page, p) in job.pages.iter_mut().enumerate() {
             if page < span.start.0 || page > span.end.0 {
@@ -260,17 +260,11 @@ impl DocumentCopyJob {
                     read += 1;
                     let (bytes, password) = (&self.bytes, &self.password);
                     let r = self.renderer.get_or_insert_with(|| {
-                        let config = pdfcraft_render::RenderConfig { password: password.clone(), ..Default::default() };
-                        pdfcraft_render::PageRenderer::new(bytes.clone(), config)
+                        let config = xypdf_render::RenderConfig { password: password.clone(), ..Default::default() };
+                        xypdf_render::PageRenderer::new(bytes.clone(), config)
                     });
-                    let req = pdfcraft_render::RenderRequest {
-                        page,
-                        kind: pdfcraft_render::RequestKind::Text,
-                        tile: None,
-                        scale: 1.0,
-                        tag: 0,
-                        preview: false,
-                    };
+                    let req =
+                        xypdf_render::RenderRequest { page, kind: xypdf_render::RequestKind::Text, tile: None, scale: 1.0, tag: 0, preview: false };
                     r.render(req).text.map(|t| self.part(page, &t)).unwrap_or_default()
                 }
                 CopyPage::Skip => String::new(),
@@ -286,7 +280,7 @@ impl DocumentCopyJob {
     }
 
     /// The glyphs taken from `page`: all of them, or the part a selection covers.
-    fn part(&self, page: usize, t: &pdfcraft_render::PageText) -> String {
+    fn part(&self, page: usize, t: &xypdf_render::PageText) -> String {
         let range = match self.span {
             Some(span) => span.on(page, t.glyphs.len()).unwrap_or_default(),
             None => 0..t.glyphs.len(),
@@ -311,7 +305,7 @@ pub struct PasswordPrompt {
     /// the document is unlocked.
     pub(crate) then: Option<&'static str>,
     /// A link destination to apply after the linked PDF is unlocked.
-    pub(crate) after_open: Option<pdfcraft_render::RemoteDestination>,
+    pub(crate) after_open: Option<xypdf_render::RemoteDestination>,
     /// A launch-time display override, applied only after this PDF is unlocked.
     pub(crate) display_override: Option<(craft::pages::PageDisplay, bool)>,
     /// Optional tab group and originating pane to join once unlocked ("New tab in group").
@@ -326,7 +320,7 @@ pub(crate) struct OpenRequest {
     pub(crate) input: open_worker::Input,
     pub(crate) password: Option<zeroize::Zeroizing<String>>,
     pub(crate) activate: bool,
-    pub(crate) after_open: Option<pdfcraft_render::RemoteDestination>,
+    pub(crate) after_open: Option<xypdf_render::RemoteDestination>,
     pub(crate) recovered: Option<craft::platform::autosave::RecoveryEntry>,
     pub(crate) then: Option<&'static str>,
     /// Where the open waits in the worker's queue: a file the user named goes before files
@@ -349,7 +343,7 @@ pub struct UnlockPrompt {
 
 impl UnlockPrompt {
     /// Ask for document `doc`'s permissions password, then run command `then`, if any.
-    pub(crate) fn new(doc: &pdfcraft_engine::Document, then: Option<&'static str>) -> Self {
+    pub(crate) fn new(doc: &xypdf_engine::Document, then: Option<&'static str>) -> Self {
         Self { doc: doc.id, name: doc.name.clone(), error: None, then }
     }
 }
@@ -400,10 +394,10 @@ pub struct PendingLink {
 pub struct PendingRemoteLink {
     pub source: DocId,
     pub path: std::path::PathBuf,
-    pub destination: pdfcraft_render::RemoteDestination,
+    pub destination: xypdf_render::RemoteDestination,
 }
 
-/// What [`PdfCraftApp::open_path`] did: opened the file in a new tab, focused the tab already
+/// What [`XypdfApp::open_path`] did: opened the file in a new tab, focused the tab already
 /// showing it, handed it to the background open worker, or failed. Failures tell the user
 /// through a notice; this is the programmatic contract for callers that must know (the control
 /// channel, tools that wait for a file) (#1620).

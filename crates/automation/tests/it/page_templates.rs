@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use pdfcraft_automation::{Automation, Content, ToolError};
 use serde_json::{Value, json};
+use xypdf_automation::{Automation, Content, ToolError};
 
 /// One visible page and a hidden template `More` holding the text field `Extra`.
 fn form() -> Vec<u8> {
@@ -34,7 +34,7 @@ fn form() -> Vec<u8> {
 }
 
 fn setup(test: &str) -> (PathBuf, Automation) {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-page-templates-{test}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("xypdf-page-templates-{test}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("form.pdf"), form()).unwrap();

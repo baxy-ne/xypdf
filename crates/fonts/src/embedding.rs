@@ -3,12 +3,12 @@
 
 use std::collections::HashMap;
 
-use pdfcraft_cos::{Dict, Document, ObjRef, Object};
 use skrifa::{
     FontRef, MetadataProvider,
     instance::{LocationRef, Size},
     raw::TableProvider,
 };
+use xypdf_cos::{Dict, Document, ObjRef, Object};
 
 use craft_pdf::fonts::wire::{
     CidMapping, FontDescriptorSpec, build_cid_encoding_cmap, build_cid_font_dict, build_font_descriptor, build_to_unicode_cmap,
@@ -328,7 +328,7 @@ fn same_resource(doc: &Document, fonts: &Dict, name: &str, programs: &mut Progra
 mod tests {
     use super::*;
     use crate::pdf::Metrics;
-    use pdfcraft_cos::Stream;
+    use xypdf_cos::Stream;
 
     /// Offset of a table in an sfnt, from its table directory.
     fn table(bytes: &[u8], tag: &[u8; 4]) -> usize {

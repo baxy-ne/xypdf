@@ -18,21 +18,21 @@ use craft::ui::primitives::Draw;
 use craft::ui::sections::Section;
 use craft::ui::text::TextField;
 use egui::Pos2;
-use pdfcraft_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, Style};
 use serde::{Deserialize, Serialize};
+use xypdf_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, Style};
 
 use crate::comments::PageMap;
 
-use crate::{PdfCraftApp, QuickTool};
+use crate::{QuickTool, XypdfApp};
 
 /// Stamp files larger than this aren't kept in the library (it lives in the app's settings).
 pub const MAX_STAMP_BYTES: usize = 4 << 20;
 
-fn source_problem_notice(problem: &pdfcraft_engine::SourceProblem) -> String {
+fn source_problem_notice(problem: &xypdf_engine::SourceProblem) -> String {
     match problem {
-        pdfcraft_engine::SourceProblem::Password | pdfcraft_engine::SourceProblem::WrongPassword => tl!("Password-protected").to_string(),
-        pdfcraft_engine::SourceProblem::NotPermitted => tl!("Its security settings don't allow copying pages").to_string(),
-        pdfcraft_engine::SourceProblem::Unreadable(reason) => crate::i18n::fmt(tl!("Can't be read: {e}"), &[("e", reason)]),
+        xypdf_engine::SourceProblem::Password | xypdf_engine::SourceProblem::WrongPassword => tl!("Password-protected").to_string(),
+        xypdf_engine::SourceProblem::NotPermitted => tl!("Its security settings don't allow copying pages").to_string(),
+        xypdf_engine::SourceProblem::Unreadable(reason) => crate::i18n::fmt(tl!("Can't be read: {e}"), &[("e", reason)]),
     }
 }
 
@@ -233,7 +233,7 @@ fn create_params(file: &str, categories: &[String]) -> Vec<Param> {
         Param::new(DYNAMIC, tl!("Add a line filled in when the stamp is placed"), ParamKind::bool(false)),
         Param::custom(LINE, tl!("Line"), |ui, fields, _| {
             let mut value = fields.text(LINE).unwrap_or_default().to_owned();
-            let shown = TextField::new(tl!("Line"), Bind::bound(&mut value)).limit(pdfcraft_engine::MAX_STAMP_LINE).show(ui);
+            let shown = TextField::new(tl!("Line"), Bind::bound(&mut value)).limit(xypdf_engine::MAX_STAMP_LINE).show(ui);
             fields.set(LINE, value);
             shown.response
         })
@@ -296,7 +296,7 @@ impl DisplayOrder<PaletteKey> for PaletteRows {
 impl ItemSource<PaletteKey> for PaletteRows {}
 
 /// The Custom stamps section of the stamps palette.
-pub(crate) fn palette_section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub(crate) fn palette_section(app: &mut XypdfApp, ui: &mut egui::Ui) {
     let rows = PaletteRows::of(&app.custom_stamps);
     let mut selection = match app.quick_tool {
         QuickTool::CustomStamp(i) => Selection::single(PaletteKey::Stamp(i)),
@@ -347,7 +347,7 @@ pub(crate) fn palette_section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Create ▸ choose a PDF or an image for a new custom stamp.
     pub(crate) fn pick_stamp_file(&mut self) {
         let request = PickRequest::open("stamp")
@@ -380,7 +380,7 @@ impl PdfCraftApp {
             return;
         }
         let bytes = Arc::new(bytes);
-        if let Err(reason) = pdfcraft_engine::mark_source_check(&bytes) {
+        if let Err(reason) = xypdf_engine::mark_source_check(&bytes) {
             let reason = source_problem_notice(&reason);
             self.notify_fmt("Couldn't use {file}: {reason}", &[("file", &file), ("reason", &reason)]);
             return;

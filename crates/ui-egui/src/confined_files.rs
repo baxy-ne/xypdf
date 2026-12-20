@@ -109,7 +109,7 @@ mod tests {
     use craft::host::NoPickFiles;
 
     fn temp(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("pdfcraft-confined-files-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("xypdf-confined-files-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

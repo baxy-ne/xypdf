@@ -2,8 +2,8 @@
 //! refined geometrically), written as a line dimension along a radius or a diameter so any viewer
 //! that reads the line's `/Measure` shows the same value (ISO 32000-2 §12.5.6.7, §12.9).
 use crate::{Kind, MAX_COORD, Point, Reading, Result, Scale, distance, format_value, invalid};
-use pdfcraft_cos::{Dict, Document, ObjRef, Object};
 use serde::Serialize;
+use xypdf_cos::{Dict, Document, ObjRef, Object};
 
 /// Newton steps for the root of Taubin's characteristic cubic.
 const NEWTON_ITERS: usize = 40;

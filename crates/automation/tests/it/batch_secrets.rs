@@ -3,9 +3,9 @@
 //! The passwords are set on the document and passed to the tool, and must never come back out: a
 //! result that echoes one has leaked it into logs, transcripts and MCP callers.
 
-use pdfcraft_automation::{Automation, Content};
-use pdfcraft_engine::{Changes, Edit, Protection, Session};
 use serde_json::{Value, json};
+use xypdf_automation::{Automation, Content};
+use xypdf_engine::{Changes, Edit, Protection, Session};
 
 /// The known test passwords; neither may appear in a result or an error.
 const OPEN_PASSWORD: &str = "PLANT-OPEN-5f2c9a";

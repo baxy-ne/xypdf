@@ -5,11 +5,11 @@ use craft::platform::clipboard::{ClipboardImage, Flavor, HTML, RGBA8, TEXT};
 #[cfg(target_os = "linux")]
 mod wayland;
 
-use super::{CommentClip, DocId, DocView, DocumentCopyJob, PdfCraftApp, QuickTool, comments};
+use super::{CommentClip, DocId, DocView, DocumentCopyJob, QuickTool, XypdfApp, comments};
 use crate::state::CopyStep;
 
 /// The browser's clipboard: a page can't read it outside a paste event, so pastes arrive as events
-/// ([`PdfCraftApp::offer_clip_content`]) and copies go out through egui's platform output, which
+/// ([`XypdfApp::offer_clip_content`]) and copies go out through egui's platform output, which
 /// eframe's web runner hands to the page. Only text goes out; the browser takes no other flavour from
 /// a canvas app.
 #[cfg(target_arch = "wasm32")]
@@ -63,7 +63,7 @@ fn color_image(image: &ClipboardImage) -> Option<egui::ColorImage> {
     (bytes == image.rgba.len()).then(|| egui::ColorImage::from_rgba_unmultiplied(size, &image.rgba))
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     /// Use the window's selection seat for regular clipboard transfers under Wayland.
     #[cfg(target_os = "linux")]
     pub fn use_wayland_clipboard(&mut self, ctx: &egui::Context) {
@@ -74,7 +74,7 @@ impl PdfCraftApp {
     /// not. Reading aloud and accessibility tools don't ask (assistive technology may read
     /// anything, §7.6.4.2).
     pub(crate) fn may_copy(&mut self, id: DocId) -> bool {
-        if self.session.get(id).is_none_or(pdfcraft_engine::Document::allows_copying) {
+        if self.session.get(id).is_none_or(xypdf_engine::Document::allows_copying) {
             return true;
         }
         self.notify(copy_refused().to_string());
@@ -325,7 +325,7 @@ impl PdfCraftApp {
         self.cancel_text_copies();
         let text = clip.text();
         let picture =
-            clip.objects().iter().find(|o| o.target.kind == pdfcraft_engine::ObjectKind::Image && o.content_type == "image").map(|o| o.target.index);
+            clip.objects().iter().find(|o| o.target.kind == xypdf_engine::ObjectKind::Image && o.content_type == "image").map(|o| o.target.index);
         self.object_clip_mark = if !text.is_empty() {
             self.put_text(&text);
             ObjectClipMark::Text(text)
@@ -337,8 +337,8 @@ impl PdfCraftApp {
         } else {
             ObjectClipMark::None
         };
-        self.object_clipboard = Some(pdfcraft_engine::ObjectClipboard::new(clip));
-        if cut && let Some(delete) = pdfcraft_engine::Edit::delete_objects(page, targets) {
+        self.object_clipboard = Some(xypdf_engine::ObjectClipboard::new(clip));
+        if cut && let Some(delete) = xypdf_engine::Edit::delete_objects(page, targets) {
             self.apply_edit(ctx, delete);
         }
         true
@@ -349,7 +349,7 @@ impl PdfCraftApp {
     fn pastes_objects(&self, text: Option<&str>, image: Option<&ClipboardImage>) -> bool {
         let text_is_ours = text.is_none_or(|text| match &self.object_clip_mark {
             ObjectClipMark::Text(copied) => text.replace("\r\n", "\n").trim_end() == copied.trim_end(),
-            ObjectClipMark::None => !pdfcraft_engine::is_xfdf_comments(text),
+            ObjectClipMark::None => !xypdf_engine::is_xfdf_comments(text),
             ObjectClipMark::Picture(_) => false,
         });
         let image_is_ours = image.is_none_or(|image| match &self.object_clip_mark {
@@ -391,7 +391,7 @@ impl PdfCraftApp {
     /// nothing legible (a word copied in another app since is that word, not the comments copied
     /// before it).
     fn paste_comment_text(&mut self, ctx: &egui::Context, i: usize, text: String) -> bool {
-        if pdfcraft_engine::is_xfdf_comments(&text) {
+        if xypdf_engine::is_xfdf_comments(&text) {
             self.paste_comments(ctx, i, Some(text), None);
             true
         } else if text.trim().is_empty() {
@@ -450,8 +450,8 @@ impl PdfCraftApp {
             self.notify_tr("The document's security settings don't allow this change");
             return false;
         }
-        let count = pdfcraft_engine::comment_count(&xfdf);
-        let Some(bounds) = pdfcraft_engine::comments_bounds(&xfdf).filter(|_| count > 0) else {
+        let count = xypdf_engine::comment_count(&xfdf);
+        let Some(bounds) = xypdf_engine::comments_bounds(&xfdf).filter(|_| count > 0) else {
             self.notify_tr("The clipboard holds no comments");
             return false;
         };
@@ -459,14 +459,14 @@ impl PdfCraftApp {
         let in_place = doc.info.pages.get(current).is_some_and(|p| {
             let [x0, y0, x1, y1] = p.crop.map(f64::from);
             bounds[0] >= x0.min(x1) && bounds[1] >= y0.min(y1) && bounds[2] <= x0.max(x1) && bounds[3] <= y0.max(y1)
-        }) && !pdfcraft_engine::comment_pages(&xfdf).contains(&current);
+        }) && !xypdf_engine::comment_pages(&xfdf).contains(&current);
         match at {
             Some((page, [x, y])) => {
                 let offset = [x - (bounds[0] + bounds[2]) / 2.0, y - (bounds[1] + bounds[3]) / 2.0];
-                self.apply_edit(ctx, pdfcraft_engine::Edit::PasteComments { xfdf, page, offset: Some(offset) })
+                self.apply_edit(ctx, xypdf_engine::Edit::PasteComments { xfdf, page, offset: Some(offset) })
             }
             None if in_place => {
-                let pasted = self.apply_edit(ctx, pdfcraft_engine::Edit::PasteComments { xfdf, page: current, offset: None });
+                let pasted = self.apply_edit(ctx, xypdf_engine::Edit::PasteComments { xfdf, page: current, offset: None });
                 if pasted {
                     // A bundle still on the pointer from an earlier paste goes, as a hung paste replaces it.
                     if let Some(view) = self.views.get_mut(i) {
@@ -479,7 +479,7 @@ impl PdfCraftApp {
             None => {
                 let Some(view) = self.views.get_mut(i) else { return false };
                 view.session.comments.clear_selection();
-                let outlines = pdfcraft_engine::comment_outlines(&xfdf);
+                let outlines = xypdf_engine::comment_outlines(&xfdf);
                 // PLAN: assumed `comments::PastePlacement { xfdf, bounds, count, outlines }` (pdf-comments-w8)
                 view.session.comments.paste = Some(comments::PastePlacement { xfdf, bounds, count, outlines });
                 self.notify_tr("Click where the copied comments go; Escape lets them go");
@@ -503,7 +503,7 @@ impl PdfCraftApp {
             if !self.may_copy(id) {
                 return false;
             }
-            let job = |v: &crate::DocView, doc: &pdfcraft_engine::Document| match waiting {
+            let job = |v: &crate::DocView, doc: &xypdf_engine::Document| match waiting {
                 Some(span) if !v.session.all_text => DocumentCopyJob::of_selection(v, doc, span),
                 _ => DocumentCopyJob::of(v, doc),
             };
@@ -550,10 +550,10 @@ mod review_tests {
     type Writes = Arc<Mutex<Vec<Vec<Flavor>>>>;
 
     /// An app on a blank document whose clipboard is fed by paste events and records its writes.
-    fn app_with_clipboard() -> (PdfCraftApp, Writes) {
+    fn app_with_clipboard() -> (XypdfApp, Writes) {
         let writes: Writes = Arc::default();
         let record = writes.clone();
-        let mut app = PdfCraftApp::for_unit_tests();
+        let mut app = XypdfApp::for_unit_tests();
         app.clipboard = Clipboard::new(EventClipboard::new(
             || 0,
             move |flavors| {
@@ -570,7 +570,7 @@ mod review_tests {
     }
 
     /// One frame's paste events offered, then Paste run as its command; the images on page 1.
-    fn paste(app: &mut PdfCraftApp, events: Vec<egui::Event>) -> usize {
+    fn paste(app: &mut XypdfApp, events: Vec<egui::Event>) -> usize {
         let mut content = craft::ui::runtime::commands::ClipContent::default();
         for event in events {
             match event {
@@ -641,10 +641,10 @@ mod review_tests {
         let (mut app, writes) = app_with_clipboard();
         let jobs = Arc::new(ManualJobs::new());
         app.text_copies = JobQueue::new(jobs.clone(), Wake::none(), QueueOptions::default());
-        let shape = pdfcraft_engine::Shape::Rectangle { rect: [10.0, 10.0, 50.0, 50.0] };
-        let style = pdfcraft_engine::Style::default_for(&shape);
-        let note = pdfcraft_engine::NewAnnotation { page: 0, shape, style, contents: String::new(), author: String::new() };
-        assert!(app.apply_edit(ctx, pdfcraft_engine::Edit::AddAnnotation(note)));
+        let shape = xypdf_engine::Shape::Rectangle { rect: [10.0, 10.0, 50.0, 50.0] };
+        let style = xypdf_engine::Style::default_for(&shape);
+        let note = xypdf_engine::NewAnnotation { page: 0, shape, style, contents: String::new(), author: String::new() };
+        assert!(app.apply_edit(ctx, xypdf_engine::Edit::AddAnnotation(note)));
         app.views[0].session.comments.select_only((0, 0));
         // The page's text is not read yet: the selection waits for it.
         app.views[0].session.texts.clear();
@@ -664,10 +664,10 @@ mod review_tests {
         let (mut app, writes) = app_with_clipboard();
         let jobs = Arc::new(ManualJobs::new());
         app.text_copies = JobQueue::new(jobs.clone(), Wake::none(), QueueOptions::default());
-        let field = pdfcraft_engine::Edit::AddField {
+        let field = xypdf_engine::Edit::AddField {
             page: 0,
             rect: [20.0, 20.0, 50.0, 50.0],
-            kind: pdfcraft_engine::NewField::CheckBox,
+            kind: xypdf_engine::NewField::CheckBox,
             name: Some("consent".into()),
         };
         assert!(app.apply_edit(ctx, field));

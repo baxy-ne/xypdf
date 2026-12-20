@@ -6,8 +6,8 @@
 
 use std::path::Path;
 
-use pdfcraft_automation::{Automation, Content, ToolError};
 use serde_json::{Value, json};
+use xypdf_automation::{Automation, Content, ToolError};
 
 fn auto(dir: &Path) -> Automation {
     Automation::new().with_root(dir).unwrap().with_clock(|| 1_700_000_000)

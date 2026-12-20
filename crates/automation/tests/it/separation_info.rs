@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use pdfcraft_automation::{Automation, Content};
-use pdfcraft_cos::{Document, ObjRef};
 use serde_json::{Value, json};
+use xypdf_automation::{Automation, Content};
+use xypdf_cos::{Document, ObjRef};
 
 fn tool(a: &mut Automation, name: &str, args: Value) -> Value {
     match a.call(name, &args).unwrap().remove(0) {
@@ -47,7 +47,7 @@ fn plates_pdf() -> Vec<u8> {
 fn read_sets(path: &std::path::Path) -> (usize, Vec<Option<Vec<Option<usize>>>>) {
     let doc = Document::open(Arc::new(std::fs::read(path).unwrap())).unwrap();
     let objects = doc.scan_objects().filter(|(_, o)| o.as_dict().is_some_and(|d| d.name(b"Type") == Some(b"Page"))).count();
-    let tree: Vec<ObjRef> = pdfcraft_model::pages(&doc).iter().map(|p| p.obj).collect();
+    let tree: Vec<ObjRef> = xypdf_model::pages(&doc).iter().map(|p| p.obj).collect();
     let sets = tree
         .iter()
         .map(|page| {
@@ -61,7 +61,7 @@ fn read_sets(path: &std::path::Path) -> (usize, Vec<Option<Vec<Option<usize>>>>)
 
 #[test]
 fn extracted_and_remaining_plates_list_only_pages_of_their_own_file() {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-separation-info-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("xypdf-separation-info-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("plates.pdf"), plates_pdf()).unwrap();

@@ -17,7 +17,7 @@ fn point_of([fx, fy]: [Option<f32>; 2], (dw, dh): (f32, f32)) -> Point {
 }
 
 /// The page's size in points as the view shows it: the view's quarter turns swap its sides.
-fn displayed(p: &pdfcraft_render::PageInfo, rotation: u16) -> (f32, f32) {
+fn displayed(p: &xypdf_render::PageInfo, rotation: u16) -> (f32, f32) {
     if rotation % 180 == 90 { (p.height, p.width) } else { (p.width, p.height) }
 }
 
@@ -396,7 +396,7 @@ pub(crate) fn resolve_typed(typed: &str, labels: &[String], count: usize) -> Typ
     if let Some(p) = labels.iter().position(|l| !l.is_empty() && l.eq_ignore_ascii_case(t)) {
         return if p < count { Typed::Page(p) } else { Typed::Unknown };
     }
-    let number = pdfcraft_engine::print::position(t).or_else(|| {
+    let number = xypdf_engine::print::position(t).or_else(|| {
         // A position in parentheses that `position` could not parse is one too long for a `usize`.
         let (negative, digits) = match t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
             Some(inner) => (false, inner.trim()),

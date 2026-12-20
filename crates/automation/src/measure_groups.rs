@@ -1,10 +1,10 @@
 //! Measurement groups: list them, add, rename and delete them, and move measurements between them.
 use crate::{Args, Automation, Result, ToolError, failed};
-use pdfcraft_engine::{
+use serde_json::{Value, json};
+use xypdf_engine::{
     Edit,
     measure::groups::{At, GroupEdit},
 };
-use serde_json::{Value, json};
 
 fn group_id(a: &Args, key: &str) -> Result<u32> {
     u32::try_from(a.int(key)?).map_err(|_| ToolError::InvalidArgs(format!("{key} must be a group id from measure_groups")))

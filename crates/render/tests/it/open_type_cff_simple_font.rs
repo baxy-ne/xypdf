@@ -6,8 +6,8 @@
 //! Drawn right, the bare program and the same program in an OpenType wrapper give the same
 //! pixels; the stand-in a serif font falls back to is a different face.
 
-use pdfcraft_render::{PageRenderer, RenderConfig, RenderRequest};
 use std::sync::Arc;
+use xypdf_render::{PageRenderer, RenderConfig, RenderRequest};
 
 fn foxit_fixed() -> Vec<u8> {
     use craft_pdf::interpret::InterpreterSettings;

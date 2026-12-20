@@ -1,8 +1,8 @@
 //! `image_edit` opacity end to end: what `page_render` draws, `page_images.opacity`, undo, and
 //! save and reopen.
 
-use pdfcraft_automation::{Automation, Content, ToolError};
 use serde_json::{Value, json};
+use xypdf_automation::{Automation, Content, ToolError};
 
 /// One 100 × 100 pt page covered by a 1 × 1 black picture.
 fn fixture() -> Vec<u8> {
@@ -58,7 +58,7 @@ fn opacity(a: &mut Automation, doc: u64) -> f64 {
 
 #[test]
 fn image_edit_sets_opacity_that_renders_undoes_and_saves() {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-automation-image-opacity-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("xypdf-automation-image-opacity-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.pdf"), fixture()).unwrap();
@@ -93,7 +93,7 @@ fn image_edit_sets_opacity_that_renders_undoes_and_saves() {
 
 #[test]
 fn page_images_reports_an_opacity_it_cannot_read_as_null() {
-    let dir = std::env::temp_dir().join(format!("pdfcraft-automation-image-opacity-deep-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("xypdf-automation-image-opacity-deep-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     // 4097 `q` left open after the picture: one more than the opacity reader follows.

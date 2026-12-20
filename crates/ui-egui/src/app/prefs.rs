@@ -1,17 +1,17 @@
-use super::settings::{self, PdfCraftSettings};
-use super::{PdfCraftApp, RedactPrefs, Session, actions_ui, canvas, combine_ui, fill_sign, i18n, print_paper, print_ui, stamps_ui, ui_scale};
+use super::settings::{self, XypdfSettings};
+use super::{RedactPrefs, Session, XypdfApp, actions_ui, canvas, combine_ui, fill_sign, i18n, print_paper, print_ui, stamps_ui, ui_scale};
 use craft::theme::ModeChoice;
 use craft::window::policy::TitleBarPref;
-use pdfcraft_engine::print::names as print_names;
+use xypdf_engine::print::names as print_names;
 
-/// [`PdfCraftApp::date_text`] for callers that already borrow other parts of the app.
+/// [`XypdfApp::date_text`] for callers that already borrow other parts of the app.
 pub(crate) fn date_text(session: &Session, fmt: Option<&str>) -> Result<String, String> {
     let lang = session.date_language().unwrap_or(i18n::current().code());
     session.today_text(fmt, Some(lang))
 }
 
 /// Today in Preferences ▸ Date format for stamping into a PDF; refused when it has characters
-/// Fill & Sign can't write yet (see [`pdfcraft_engine::dates::unwritable`]).
+/// Fill & Sign can't write yet (see [`xypdf_engine::dates::unwritable`]).
 pub(crate) fn date_text_for_pdf(session: &Session) -> Result<String, String> {
     let lang = session.date_language().unwrap_or(i18n::current().code());
     session.today_text_for_pdf(None, Some(lang))
@@ -40,7 +40,7 @@ fn from_name<T: serde::de::DeserializeOwned>(name: &str) -> Option<T> {
     serde_json::from_value(serde_json::Value::String(name.to_string())).ok()
 }
 
-impl PdfCraftApp {
+impl XypdfApp {
     pub(crate) fn set_selection_footer_percent(&mut self, percent: u8) {
         self.selection_footer_percent = percent.min(100);
         for view in &mut self.views {
@@ -55,7 +55,7 @@ impl PdfCraftApp {
         options.wheel_line = self.scroll_speed.wheel_line();
         options.key_line = self.scroll_speed.key_line();
         options.invert_middle = self.invert_middle_drag;
-        // PdfCraft's Hand stops at release; it does not coast after a drag.
+        // xypdf's Hand stops at release; it does not coast after a drag.
         options.flick_panning = false;
         // Linux latches a middle-click auto-scroll; the other platforms drag the view.
         if cfg!(target_os = "linux") {
@@ -119,7 +119,7 @@ impl PdfCraftApp {
     /// The app-wide reading-colours preference: sets it and applies it to every open document,
     /// not just the active one (Preferences ▸ Reading colours, Acrobat's Replace Document
     /// Colors). A document the change actually touches re-renders.
-    pub fn set_reading_colors(&mut self, colors: pdfcraft_render::ReadingColors) {
+    pub fn set_reading_colors(&mut self, colors: xypdf_render::ReadingColors) {
         self.reading_colors = colors;
         for i in 0..self.views.len() {
             // Idempotent per document: the engine says whether anything changed.
@@ -136,8 +136,8 @@ impl PdfCraftApp {
     }
 
     /// The user's persistent state as the typed settings the store writes. Local only.
-    pub fn settings_snapshot(&self) -> PdfCraftSettings {
-        let trusted: Vec<String> = self.session.trusted_certificates().iter().map(pdfcraft_engine::sign::x509::to_pem).collect();
+    pub fn settings_snapshot(&self) -> XypdfSettings {
+        let trusted: Vec<String> = self.session.trusted_certificates().iter().map(xypdf_engine::sign::x509::to_pem).collect();
         let d = &self.print_draft;
         let size = d.paper_size();
         let layout = settings::Layout {
@@ -270,7 +270,7 @@ impl PdfCraftApp {
         let hotbar = settings::Hotbar { tools: Some(self.hotbar.tools.clone()) };
         // Kept only while the preference is on.
         let session = settings::Session { last_session: self.reopen_last_session.then(|| json_text(&self.session_to_save())).flatten() };
-        PdfCraftSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }
+        XypdfSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }
     }
 
     /// Hands the app the settings store it saves the preferences to from now on (the launch opens it).
@@ -280,7 +280,7 @@ impl PdfCraftApp {
 
     /// Applies settings the store or an import produced. A value that is absent keeps what the app
     /// has; a value out of range is clamped or refused as the dialogs would.
-    pub fn apply_settings(&mut self, s: &PdfCraftSettings) {
+    pub fn apply_settings(&mut self, s: &XypdfSettings) {
         self.apply_hotbar(&s.hotbar);
         self.apply_dock(&s.dock);
         self.apply_recent(&s.recent);
@@ -387,7 +387,7 @@ impl PdfCraftApp {
         if let Some(items) = &s.pinned_tools {
             let mut tools: Vec<String> = Vec::new();
             for id in items {
-                if pdfcraft_engine::catalog::group(id).is_some() && !tools.iter().any(|t| t == id) {
+                if xypdf_engine::catalog::group(id).is_some() && !tools.iter().any(|t| t == id) {
                     tools.push(id.clone());
                 }
             }
@@ -439,7 +439,7 @@ impl PdfCraftApp {
                 .papers
                 .iter()
                 .position(|(n, s)| n == name && size_ok(s))
-                .or_else(|| pdfcraft_engine::print::PAPERS.iter().position(|(canonical, s)| *canonical == name && size_ok(s)))
+                .or_else(|| xypdf_engine::print::PAPERS.iter().position(|(canonical, s)| *canonical == name && size_ok(s)))
                 .or_else(|| self.print_draft.paper_index(name));
             let overridden = p.print_paper_overridden.unwrap_or(false);
             if let Some(paper) = matched_pos {
@@ -555,7 +555,7 @@ impl PdfCraftApp {
         if let Some(width) = b.fill_text_border.and_then(fill_sign::valid_text_border) {
             self.fill_text_default.width = width;
         }
-        if let Some(shape) = b.fill_text_border_shape.as_deref().and_then(pdfcraft_engine::BorderShape::parse) {
+        if let Some(shape) = b.fill_text_border_shape.as_deref().and_then(xypdf_engine::BorderShape::parse) {
             self.fill_text_default.shape = shape;
         }
         // Absent is a saved "the text's colour".
@@ -639,7 +639,7 @@ impl PdfCraftApp {
                     }
                     None => {}
                 }
-                if let Some(shape) = e["border_shape"].as_str().and_then(pdfcraft_engine::BorderShape::parse) {
+                if let Some(shape) = e["border_shape"].as_str().and_then(xypdf_engine::BorderShape::parse) {
                     self.comment_prefs.set_border_shape(tool, shape);
                 }
             }
@@ -677,7 +677,7 @@ impl PdfCraftApp {
             self.session.set_javascript(on);
         }
         if let Some(pems) = &s.trusted {
-            let certs = pems.iter().filter_map(|p| pdfcraft_engine::sign::x509::load_certificates(p.as_bytes()).ok()).flatten().collect();
+            let certs = pems.iter().filter_map(|p| xypdf_engine::sign::x509::load_certificates(p.as_bytes()).ok()).flatten().collect();
             self.apply_trusted_certificates(certs);
         }
     }

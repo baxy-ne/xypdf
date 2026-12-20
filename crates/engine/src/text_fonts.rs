@@ -94,10 +94,10 @@ fn scan(roots: &[PathBuf], mut budget: u64, seen_face_content: &mut std::collect
             if read.is_err() || bytes.len() != meta.len() as usize {
                 continue;
             }
-            if pdfcraft_fonts::embedding::validate_document_input(&bytes).is_err() {
+            if xypdf_fonts::embedding::validate_document_input(&bytes).is_err() {
                 continue;
             }
-            if let Ok((family, face)) = pdfcraft_fonts::embedding::names(&bytes) {
+            if let Ok((family, face)) = xypdf_fonts::embedding::names(&bytes) {
                 let key = font_content_key(&bytes);
                 if seen_face_content.insert((face.clone(), key)) {
                     budget = budget.saturating_sub(meta.len());
@@ -125,9 +125,9 @@ mod tests {
     #[test]
     fn the_font_store_is_listed_and_in_a_flatpak_it_is_the_hosts() {
         use craft_font_catalog::{FontEnv, Os};
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-store-dirs-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("xypdf-font-store-dirs-{}", std::process::id()));
         let home = root.join("home");
-        let private = home.join(".var/app/ai.storyteller.pdfcraft/data");
+        let private = home.join(".var/app/io.github.baxyne.xypdf/data");
         let env = FontEnv { os: Os::Unix, root: root.clone(), home: Some(home.clone()), xdg_data_home: Some(private.clone()), ..FontEnv::default() };
         let store = |env: &FontEnv, host: Option<PathBuf>| directories_in(env, host).1;
         assert_eq!(store(&env, None), Some(private.join("craft-fonts")));
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn the_font_store_has_its_own_limits_and_shares_deduplication() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-store-limits-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("xypdf-font-store-limits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let system = root.join("system");
         let store = root.join("store");
@@ -172,7 +172,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_linked_font_root_is_scanned_but_descendant_links_are_not() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-links-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("xypdf-font-links-{}", std::process::id()));
         let real = root.join("real");
         std::fs::create_dir_all(&real).unwrap();
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/Inter-Regular.ttf");
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn discovery_keeps_all_valid_faces_within_its_scan_budget() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-count-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("xypdf-font-count-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/Inter-Regular.ttf");
         let bytes = std::fs::read(source).unwrap();
@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn test_discover_deduplicates_non_adjacent_same_content() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-dedup-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("xypdf-font-dedup-test-{}", std::process::id()));
         let dir_a = root.join("a");
         let dir_b = root.join("b");
         let dir_c = root.join("c");
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn rejected_fonts_do_not_spend_the_budget_and_the_order_is_deterministic() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-budget-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("xypdf-font-budget-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
 

@@ -3,10 +3,10 @@
 
 use crate::print::{harness, printer};
 use craft::print::ui::Destination;
-use pdfcraft_engine::print::{PAPERS, SizeMode};
-use pdfcraft_ui_egui::PrinterSetup;
 use serde_json::json;
 use std::sync::Arc;
+use xypdf_engine::print::{PAPERS, SizeMode};
+use xypdf_ui_egui::PrinterSetup;
 
 #[test]
 fn a_late_list_keeps_the_paper_picked_meanwhile() {

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pdfcraft_cos::{Document, ObjRef, Object};
+use xypdf_cos::{Document, ObjRef, Object};
 
 use super::{Font, Held, Here, Painting, Walk, hand_on};
 

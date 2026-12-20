@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <path d="M120 24H330L428 122V464a24 24 0 0 1-24 24H120a24 24 0 0 1-24-24V48a24 24 0 0 1 24-24Z" fill="#FFFFFF" stroke="#B8C2CF" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M330 24L428 122H354a24 24 0 0 1-24-24Z" fill="#A9C8F5" stroke="#B8C2CF" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M96 356H428V464a24 24 0 0 1-24 24H120a24 24 0 0 1-24-24Z" fill="#0B5FCC"/>
+  <path d="M170 150H330M170 210H354M170 270H300" stroke="#8FA3BA" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <text x="262" y="452" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="92" fill="#FFFFFF" text-anchor="middle">PDF</text>
+</svg>

@@ -4,9 +4,9 @@
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::{MIN_WINDOW_SIZE, PdfCraftApp};
+use xypdf_ui_egui::{MIN_WINDOW_SIZE, XypdfApp};
 
-fn harness(size: egui::Vec2) -> Harness<'static, PdfCraftApp> {
+fn harness(size: egui::Vec2) -> Harness<'static, XypdfApp> {
     let mut h = Harness::builder().with_size(size).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -44,16 +44,6 @@ fn the_command_search_and_document_buttons_follow_the_window_edge() {
         assert!(search.right() <= info.left() && info.right() <= save.left() && save.right() <= print.left());
         assert!((0.0..print.width()).contains(&(width - print.right())), "Print stays at the end of the row at {width}: {print:?}");
     }
-}
-
-#[test]
-fn home_separates_cards_more_than_a_heading_from_its_tools() {
-    let h = harness(egui::vec2(1280.0, 800.0));
-    let community = h.get_by_role_and_label(Role::Group, "Join the ArtCraft community").rect();
-    let recommended = h.get_by_role_and_label(Role::Group, "Recommended tools");
-    let title = recommended.get_by_role_and_label(Role::Label, "Recommended tools").rect();
-    let grid = recommended.get_by_role_and_label(Role::ListBox, "Recommended tools").rect();
-    assert!(recommended.rect().top() - community.bottom() > grid.top() - title.bottom());
 }
 
 #[test]
@@ -107,12 +97,12 @@ fn fixture(n: usize) -> Vec<u8> {
 }
 
 fn protected(user: &str, owner: &str, permissions: i32) -> Vec<u8> {
-    protected_with(pdfcraft_cos::Algorithm::Aes256, user, owner, permissions)
+    protected_with(xypdf_cos::Algorithm::Aes256, user, owner, permissions)
 }
 
-fn protected_with(algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(fixture(2))).unwrap();
-    doc.set_encryption(&pdfcraft_cos::NewEncryption {
+fn protected_with(algorithm: xypdf_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
+    let mut doc = xypdf_cos::Document::open(std::sync::Arc::new(fixture(2))).unwrap();
+    doc.set_encryption(&xypdf_cos::NewEncryption {
         algorithm,
         user_password: user,
         owner_password: owner,
@@ -121,7 +111,7 @@ fn protected_with(algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, p
         seed: [4; 32],
     })
     .unwrap();
-    pdfcraft_cos::write_full(&doc, &Default::default()).unwrap()
+    xypdf_cos::write_full(&doc, &Default::default()).unwrap()
 }
 
 #[test]
