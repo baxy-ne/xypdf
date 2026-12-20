@@ -84,7 +84,12 @@
       "../../../LICENSE-APACHE": "licenses/LICENSE-APACHE.txt",
       "../../../NOTICE": "licenses/NOTICE.txt",
       "../../../ATTRIBUTION.md": "licenses/ATTRIBUTION.md",
-      "gen-licenses/third-party-licenses.txt": "licenses/THIRD-PARTY-LICENSES.txt"
+      "gen-licenses/third-party-licenses.txt": "licenses/THIRD-PARTY-LICENSES.txt",
+      "../../../assets/models/text-detection.onnx": "models/text-detection.onnx",
+      "../../../assets/models/text-recognition.onnx": "models/text-recognition.onnx",
+      "../../../assets/models/text-detection.onnx.LICENCE.txt": "models/text-detection.onnx.LICENCE.txt",
+      "../../../assets/models/text-recognition.onnx.LICENCE.txt": "models/text-recognition.onnx.LICENCE.txt",
+      "../../../assets/models/ATTRIBUTION.txt": "models/ATTRIBUTION.txt"
     }
   },
   "plugins": {

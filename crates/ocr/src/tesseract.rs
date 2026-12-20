@@ -144,7 +144,21 @@ fn locate(configured: Option<std::ffi::OsString>, search: impl FnOnce() -> Optio
 /// directory, which is neither stable nor a safe place to find a program. Also named by
 /// `ocr_status` (the engine reports where it would look, without probing).
 pub fn path_search() -> Option<PathBuf> {
-    path_search_in(std::env::split_paths(&std::env::var_os("PATH")?))
+    std::env::var_os("PATH").and_then(|path| path_search_in(std::env::split_paths(&path))).or_else(install_search)
+}
+
+/// Windows: Tesseract's usual install folder under Program Files, which the common installer
+/// (UB Mannheim) does not add to the PATH. Program Files is writable by administrators only,
+/// so it is no less trusted than an absolute PATH entry.
+fn install_search() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        path_search_in(["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|d| PathBuf::from(d).join("Tesseract-OCR")))
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
 }
 
 /// [`path_search`] over an explicit directory list (so tests can pass one).

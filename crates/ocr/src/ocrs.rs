@@ -59,7 +59,9 @@ pub struct Models {
 
 impl Models {
     pub fn dirs_beside_exe(exe_dir: &Path) -> Vec<PathBuf> {
-        vec![exe_dir.join("models"), exe_dir.join("../Resources/models"), exe_dir.join("../share/xypdf/models")]
+        // The last is the desktop app's Linux packages (deb, AppImage), whose resources go to
+        // `/usr/lib/<app>/` beside `/usr/bin/<app>`.
+        vec![exe_dir.join("models"), exe_dir.join("../Resources/models"), exe_dir.join("../share/xypdf/models"), exe_dir.join("../lib/xypdf/models")]
     }
 
     /// The models in `dir`, preferring current ONNX files over legacy RTEN files. An incomplete

@@ -82,6 +82,8 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           shared-key: release
+      - name: OCR models (bundled with the app)
+        run: cargo xtask models
       - uses: oven-sh/setup-bun@v2
       - name: Frontend dependencies
         working-directory: apps/xypdf-desktop

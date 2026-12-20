@@ -825,6 +825,7 @@ mod tests {
             ("appimage", "xypdf.AppDir/usr/bin", "xypdf.AppDir/usr/share/xypdf/models"),
             ("flatpak", "app/bin", "app/share/xypdf/models"),
             ("freebsd", "usr/local/bin", "usr/local/share/xypdf/models"),
+            ("desktop-deb-appimage", "usr/bin", "usr/lib/xypdf/models"),
         ];
         for (name, exe_dir, models_dir) in layouts {
             let root = base.join(name);
