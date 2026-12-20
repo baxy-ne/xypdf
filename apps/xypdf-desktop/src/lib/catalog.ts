@@ -195,6 +195,7 @@ export const CATALOG: { group: string; tools: { name: string; title: string }[] 
     { name: "attachment_add", title: "Datei anhängen" },
     { name: "attachment_edit", title: "Anhang bearbeiten" },
     { name: "attachment_delete", title: "Anhang löschen" },
+    { name: "attachment_save", title: "Anhang speichern" },
     { name: "layer_set", title: "Ebenen ein-/ausblenden" },
     { name: "doc_info", title: "Dokumenteigenschaften" },
     { name: "doc_set_info", title: "Eigenschaft setzen" },

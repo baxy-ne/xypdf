@@ -191,6 +191,8 @@ pub fn tools() -> Vec<ToolDef> {
         t("attachment_add", "Attach a file", "Attach the file at path to the document (document level, the Attachments panel; not a paper-clip comment on a page). name defaults to the file's name; the attachment's key, unique in the document, is returned. Undoable.")
             .cmd("edit.attach")
             .with(schema(json!({"doc": doc(), "path": {"type": "string"}, "name": {"type": "string"}, "description": {"type": "string"}}), &["doc", "path"])),
+        t("attachment_save", "Save an attachment", "Write a document-level attachment (by name as doc_info lists it, or by key) to path, decoded, as the Attachments panel's Save does. An attachment the document holds encrypted needs the document opened with its password. Returns path and bytes. Does not change the document.")
+            .with(schema(json!({"doc": doc(), "name": {"type": "string"}, "key": {"type": "string"}, "path": {"type": "string"}}), &["doc", "path"])),
         t("attachment_delete", "Delete an attachment", "Remove the document-level attachment with this name (as doc_info lists it). Undoable.")
             .destructive()
             .with(schema(json!({"doc": doc(), "name": {"type": "string"}}), &["doc", "name"])),

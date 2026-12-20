@@ -810,6 +810,33 @@ impl Automation {
                 let key = document_attachment_keys(self.doc(&a)?).into_iter().find(|n| !before.contains(n)).unwrap_or_default();
                 json!({ "name": key, "document": out })
             }
+            "attachment_save" => {
+                let key = a.opt_str("key")?;
+                let name = a.opt_str("name")?;
+                if key.is_some() == name.is_some() {
+                    return Err(ToolError::InvalidArgs("provide exactly one of key or name".into()));
+                }
+                let doc = self.doc(&a)?;
+                let found: Vec<_> = doc
+                    .info
+                    .attachments
+                    .iter()
+                    .filter(|att| match &att.source {
+                        xypdf_render::AttachmentSource::Document { key: k } => {
+                            key.is_some_and(|key| key == k) || name.is_some_and(|name| name == att.name)
+                        }
+                        xypdf_render::AttachmentSource::Annotation { .. } => false,
+                    })
+                    .collect();
+                let att = match found.as_slice() {
+                    [att] => (*att).clone(),
+                    [] => return Err(ToolError::InvalidArgs("there is no document attachment with that name or key; use one from doc_info".into())),
+                    _ => return Err(ToolError::InvalidArgs("several attachments have that name: give its key from doc_info".into())),
+                };
+                let bytes = xypdf_render::attachment_data(&doc.bytes, doc.password.as_deref(), &att).map_err(failed)?;
+                let path = self.write_output(a.str("path")?, &bytes)?;
+                json!({ "path": path.to_string_lossy(), "bytes": bytes.len() })
+            }
             "attachment_delete" => {
                 let edit = Edit::DeleteAttachment { key: a.str("name")?.into() };
                 self.apply(&a, edit)?

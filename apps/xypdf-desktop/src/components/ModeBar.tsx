@@ -1,6 +1,15 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   ArrowUpRight,
+  CalendarRange,
+  CheckSquare,
+  CircleDot,
+  FormInput,
+  Link2,
+  List,
+  ListChecks,
+  SquareMousePointer,
+  TextCursor,
   BrushCleaning,
   Eraser,
   EyeOff,
@@ -46,7 +55,7 @@ import { RedactSearch } from "./RedactSearch";
 import type { TextStyle } from "./EditLayer";
 import { Button, cn } from "./ui";
 
-const DEFAULT_TOOL: Record<Mode, Tool> = { read: "select", organize: "select", fill: "select", edit: "edit-text", comment: "comment-highlight", redact: "redact-text" };
+const DEFAULT_TOOL: Record<Mode, Tool> = { read: "select", organize: "select", fill: "select", edit: "edit-text", comment: "comment-highlight", redact: "redact-text", form: "select" };
 
 /** The document's modes: view, fill & sign, edit, organize pages. */
 export function ModeBar({ doc }: { doc: OpenDoc }) {
@@ -57,6 +66,7 @@ export function ModeBar({ doc }: { doc: OpenDoc }) {
     ["fill", "Ausfüllen & Unterschreiben", PenLine],
     ["edit", "Bearbeiten", Pencil],
     ["redact", "Schwärzen", EyeOff],
+    ["form", "Formular erstellen", FormInput],
     ["organize", "Seiten organisieren", LayoutGrid],
   ];
   return (
@@ -185,6 +195,42 @@ export function ModeTools({
           )}
         </span>
         <span className="ml-3 hidden text-xs text-muted xl:inline">{doc.tool === "select" ? "Klicke in die blauen Formularfelder, um sie auszufüllen." : "Klicke auf eine freie Stelle, um das Element zu setzen. In Formularfelder klickst du einfach hinein."}</span>
+      </div>
+    );
+  }
+
+  if (doc.mode === "form") {
+    const tools: [Tool, string, LucideIcon][] = [
+      ["select", "Auswählen", MousePointer2],
+      ["form-text", "Textfeld", TextCursor],
+      ["form-date", "Datum", CalendarRange],
+      ["form-checkbox", "Kontrollkästchen", CheckSquare],
+      ["form-radio", "Optionsfeld", CircleDot],
+      ["form-combo", "Auswahlliste", ListChecks],
+      ["form-list", "Listenfeld", List],
+      ["form-button", "Schaltfläche", SquareMousePointer],
+      ["form-signature", "Unterschrift", Signature],
+    ];
+    return (
+      <div className={row}>
+        {tools.map(([tool, label, icon]) => (
+          <ToolButton key={tool} active={doc.tool === tool} label={label} icon={icon} onClick={() => setTool(tool)} />
+        ))}
+        <div className="mx-1 h-5 w-px bg-line" />
+        <Button
+          variant="ghost"
+          className="h-8 px-2.5 text-brand"
+          onClick={async () => {
+            const found = await edit<{ fields?: unknown[]; count?: number }>(doc.id, "form_detect_fields", { add: true });
+            if (found) inform(`${found.count ?? found.fields?.length ?? 0} Felder automatisch erkannt.`);
+          }}
+        >
+          <ScanSearch size={16} /> Felder automatisch erkennen
+        </Button>
+        <div className="flex-1" />
+        <span className="hidden text-xs text-muted xl:inline">
+          {doc.tool === "select" ? "Klicke auf ein Feld, um seine Eigenschaften zu ändern." : "Ziehe auf der Seite einen Rahmen für das neue Feld auf."}
+        </span>
       </div>
     );
   }
@@ -320,6 +366,7 @@ export function ModeTools({
       <div className={row}>
         <ToolButton active={doc.tool === "edit-text"} label="Text bearbeiten & verschieben" icon={MousePointer2} onClick={() => setTool("edit-text")} />
         <ToolButton active={doc.tool === "add-text"} label="Text hinzufügen" icon={Type} onClick={() => setTool("add-text")} />
+        <ToolButton active={doc.tool === "add-link"} label="Link" icon={Link2} onClick={() => setTool("add-link")} />
         <Button variant="ghost" className="h-8 px-2.5" onClick={() => void addImage()}>
           <ImagePlus size={16} /> Bild hinzufügen
         </Button>

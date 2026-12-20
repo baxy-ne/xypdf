@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { ask, askText } from "./dialogs";
 import { closeDocument, type DocInfo, type DocSummary, errorText, openDocument, type PageInfo, tool } from "./engine";
 
-export type Mode = "read" | "organize" | "fill" | "edit" | "comment" | "redact";
+export type Mode = "read" | "organize" | "fill" | "edit" | "comment" | "redact" | "form";
 
 /** Tools of the Fill & Sign and Edit modes. */
 export type Tool =
@@ -30,7 +30,16 @@ export type Tool =
   | "comment-ink"
   | "comment-stamp"
   | "redact-text"
-  | "redact-area";
+  | "redact-area"
+  | "add-link"
+  | "form-text"
+  | "form-date"
+  | "form-checkbox"
+  | "form-radio"
+  | "form-combo"
+  | "form-list"
+  | "form-button"
+  | "form-signature";
 
 export type OpenDoc = {
   id: number;

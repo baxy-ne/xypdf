@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark mode follows the `dark` class on <html> that the app sets (Settings: system, light or dark). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* xypdf palette (see assets/app-icon/README.md): blue #0B5FCC, highlighter #FFC83D. */
 @theme {
   --color-brand: #0b5fcc;
@@ -16,8 +19,8 @@
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", "Ubuntu", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+@layer base {
+  :root.dark {
     --color-brand: #4c8ff0;
     --color-brand-hover: #6aa3f3;
     --color-brand-soft: #1c2b42;

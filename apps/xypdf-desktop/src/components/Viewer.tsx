@@ -1,8 +1,13 @@
 import {
+  Bookmark,
   ChevronDown,
+  Files,
+  Layers as LayersIcon,
+  Paperclip,
   ChevronLeft,
   ChevronRight,
   FileDown,
+  GitCompare,
   FileText,
   LayoutGrid,
   Lock,
@@ -15,6 +20,7 @@ import {
   ScanText,
   Search,
   ShieldCheck,
+  Stamp,
   Wrench,
   ZoomIn,
   ZoomOut,
@@ -28,10 +34,13 @@ import { type MarkKind, markArgs, type SavedMark, savedMark } from "@/lib/signat
 import { nextZoom, type OpenDoc, useDocs, ZOOM_MAX, ZOOM_MIN } from "@/lib/store";
 import { openContextMenu } from "./ContextMenu";
 import { DocActions } from "./DocActions";
+import { Attachments } from "./Attachments";
 import { Bookmarks } from "./Bookmarks";
+import { Layers } from "./Layers";
 import { CommentLayer, type CommentStyle } from "./CommentLayer";
 import { CommentsPanel } from "./CommentsPanel";
 import { EditLayer, type TextStyle } from "./EditLayer";
+import { FieldOutlines, FieldPanel } from "./FormDesign";
 import { type Markup, TextLayer } from "./TextLayer";
 import { FillLayer } from "./FillLayer";
 import { FormLayer, widgetsOn } from "./FormLayer";
@@ -39,6 +48,7 @@ import { ModeBar, ModeTools } from "./ModeBar";
 import { PageView } from "./PageView";
 import { SearchBar, SearchHits } from "./SearchBar";
 import { SignatureDialog } from "./SignatureDialog";
+import { SignatureBanner } from "./Signatures";
 import { Button, cn, IconButton } from "./ui";
 
 const STYLE_KEY = "xypdf.textStyle";
@@ -75,7 +85,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [thumbScroller, setThumbScroller] = useState<HTMLDivElement | null>(null);
   const [sidebar, setSidebar] = useState(true);
-  const [sideTab, setSideTab] = useState<"pages" | "bookmarks">("pages");
+  const [sideTab, setSideTab] = useState<"pages" | "bookmarks" | "attachments" | "layers">("pages");
   const [pageInput, setPageInput] = useState(String(doc.page));
   const visibility = useRef(new Map<number, number>());
   const current = useRef(doc.page);
@@ -97,6 +107,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
     localStorage.setItem(COMMENT_STYLE_KEY, JSON.stringify(next));
   };
   const [commentsOpen, setCommentsOpen] = useState(true);
+  const [selectedField, setSelectedField] = useState<string | null>(null);
   const markup = doc.mode === "comment" ? (MARKUPS[doc.tool] ?? null) : null;
   const [signing, setSigning] = useState<{ kind: MarkKind; page: number; at: [number, number] } | null>(null);
 
@@ -260,8 +271,10 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
             openContextMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault: () => {}, stopPropagation: () => {} }, [
               { label: "Drucken …", icon: Printer, onSelect: () => showDialog("print") },
               { label: "Exportieren (Word, Bilder …)", icon: FileDown, onSelect: () => showDialog("export") },
+              { label: "Wasserzeichen, Kopf-/Fußzeile, Hintergrund …", icon: Stamp, onSelect: () => showDialog("design") },
               { label: "Dateigröße verkleinern …", icon: Minimize2, onSelect: () => showDialog("compress") },
               { label: "Text erkennen (OCR) …", icon: ScanText, onSelect: () => showDialog("ocr") },
+              { label: "Mit älterer Version vergleichen …", icon: GitCompare, onSelect: () => showDialog("compare") },
               "separator",
               { label: "Mit Passwort schützen …", icon: Lock, onSelect: () => showDialog("protect") },
               { label: "Digital signieren …", icon: ShieldCheck, onSelect: () => showDialog("sign") },
@@ -276,6 +289,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
         <div className="flex-1" />
         <ModeBar doc={doc} />
       </div>
+      <SignatureBanner doc={doc} />
       <SearchBar doc={doc} />
       <ModeTools
         doc={doc}
@@ -293,28 +307,30 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
 
       <div className="flex min-h-0 flex-1">
         {sidebar && (
-          <div className={cn("flex shrink-0 flex-col border-r border-line bg-panel", sideTab === "pages" ? "w-[180px]" : "w-[260px]")}>
+          <div className={cn("flex shrink-0 flex-col border-r border-line bg-panel", sideTab === "pages" ? "w-[190px]" : "w-[260px]")}>
             <div className="flex shrink-0 gap-1 border-b border-line p-1.5">
               {(
                 [
-                  ["pages", "Seiten"],
-                  ["bookmarks", "Lesezeichen"],
+                  ["pages", "Seiten", Files],
+                  ["bookmarks", "Lesez.", Bookmark],
+                  ["attachments", "Anhänge", Paperclip],
+                  ["layers", "Ebenen", LayersIcon],
                 ] as const
-              ).map(([tab, label]) => (
+              ).map(([tab, label, Icon]) => (
                 <button
                   key={tab}
                   type="button"
+                  title={tab === "bookmarks" ? "Lesezeichen" : label}
                   onClick={() => setSideTab(tab)}
-                  className={cn("flex-1 rounded-md py-1 text-xs", sideTab === tab ? "bg-surface font-medium text-brand shadow-sm" : "text-muted hover:text-ink")}
+                  className={cn("flex flex-1 flex-col items-center gap-0.5 rounded-md py-1 text-[10px]", sideTab === tab ? "bg-surface font-medium text-brand shadow-sm" : "text-muted hover:text-ink")}
                 >
+                  <Icon size={15} />
                   {label}
                 </button>
               ))}
             </div>
-            {sideTab === "bookmarks" ? (
-              <div className="min-h-0 flex-1 overflow-y-auto py-2">
-                <Bookmarks doc={doc} />
-              </div>
+            {sideTab !== "pages" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto py-2">{sideTab === "bookmarks" ? <Bookmarks doc={doc} /> : sideTab === "attachments" ? <Attachments doc={doc} /> : <Layers doc={doc} />}</div>
             ) : (
           <div ref={setThumbScroller} className="min-h-0 flex-1 overflow-y-auto py-4">
             <div className="flex flex-col items-center gap-4">
@@ -383,7 +399,12 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                     {(doc.mode === "read" || (doc.mode === "comment" && markup)) && (
                       <TextLayer doc={doc.id} revision={doc.revision} page={p.page} zoom={doc.zoom} near={near} markup={markup} color={markup === "highlight" ? commentStyle.color : undefined} />
                     )}
-                    {(doc.mode === "comment" || doc.mode === "redact") && <CommentLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} style={commentStyle} />}
+                    {(doc.mode === "comment" || doc.mode === "redact" || doc.mode === "form" || (doc.mode === "edit" && doc.tool === "add-link")) && (
+                      <CommentLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} style={commentStyle} />
+                    )}
+                    {doc.mode === "form" && fieldsByPage.has(p.page) && (
+                      <FieldOutlines doc={doc.id} widgets={fieldsByPage.get(p.page) ?? []} zoom={doc.zoom} selected={selectedField} onSelect={setSelectedField} />
+                    )}
                     {doc.mode === "redact" && doc.tool === "redact-text" && (
                       <TextLayer
                         doc={doc.id}
@@ -400,7 +421,7 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
                     )}
                     {doc.mode === "fill" && <FillLayer doc={doc.id} page={p.page} zoom={doc.zoom} tool={doc.tool} fontSize={fillSize} placeMark={placeMark} />}
                     {/* Fields above the Fill & Sign layer: a click in a field always fills the field. */}
-                    {doc.mode !== "edit" && fieldsByPage.has(p.page) && (
+                    {doc.mode !== "edit" && doc.mode !== "form" && fieldsByPage.has(p.page) && (
                       <div className="pointer-events-none absolute inset-0 z-20 [&>*]:pointer-events-auto">
                         <FormLayer doc={doc.id} widgets={fieldsByPage.get(p.page) ?? []} zoom={doc.zoom} />
                       </div>
@@ -415,6 +436,9 @@ export function Viewer({ doc }: { doc: OpenDoc }) {
           </div>
         </div>
         {doc.mode === "comment" && commentsOpen && <CommentsPanel doc={doc} onClose={() => setCommentsOpen(false)} />}
+        {doc.mode === "form" && selectedField && forms?.fields.find((f) => f.name === selectedField) && (
+          <FieldPanel doc={doc} field={forms.fields.find((f) => f.name === selectedField) as FormField} onClose={() => setSelectedField(null)} />
+        )}
       </div>
       {signing && (
         <SignatureDialog

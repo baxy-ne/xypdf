@@ -2,7 +2,8 @@ import { resolveResource } from "@tauri-apps/api/path";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { RefreshCw, X } from "lucide-react";
 import { useEffect } from "react";
-import { setAuthor, useAuthor } from "@/lib/author";
+import { applyTheme, currentTheme, setAuthor, type Theme, useAuthor } from "@/lib/author";
+import { useState as useThemeState } from "react";
 import { type Channel, checkForUpdate, setAutoCheck, setChannel, useUpdates } from "@/lib/updater";
 import { Button, IconButton, Logo } from "./ui";
 
@@ -39,6 +40,7 @@ function statusText(phase: string, version: string | null, error: string) {
 export function Settings({ onClose }: { onClose: () => void }) {
   const { channel, autoCheck, currentVersion, phase, version, error } = useUpdates();
   const author = useAuthor((s) => s.author);
+  const [theme, setTheme] = useThemeState<Theme>(currentTheme);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -87,6 +89,31 @@ export function Settings({ onClose }: { onClose: () => void }) {
               className="h-9 rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
             />
             <p className="text-xs text-muted">Erscheint als Verfasser deiner Kommentare, Markierungen und Unterschriften.</p>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">Darstellung</h3>
+            <div className="flex gap-1 rounded-lg bg-panel p-1">
+              {(
+                [
+                  ["system", "Wie Windows"],
+                  ["light", "Hell"],
+                  ["dark", "Dunkel"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setTheme(value);
+                    applyTheme(value);
+                  }}
+                  className={`flex-1 rounded-md py-1.5 text-sm ${theme === value ? "bg-surface font-medium shadow" : "text-muted hover:text-ink"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </section>
 
           <section className="flex flex-col gap-3">

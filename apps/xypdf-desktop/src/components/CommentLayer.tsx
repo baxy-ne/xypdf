@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { authorArgs } from "@/lib/author";
+import { askText } from "@/lib/dialogs";
 import { type Tool, useDocs } from "@/lib/store";
 
 export type CommentStyle = { color: string; width: number; stamp: string };
@@ -21,7 +22,7 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
   const [draft, setDraft] = useState<Draft | null>(null);
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
-  const drawing = ["comment-rect", "comment-oval", "comment-line", "comment-arrow", "comment-textbox", "comment-ink", "redact-area"].includes(tool);
+  const drawing = ["comment-rect", "comment-oval", "comment-line", "comment-arrow", "comment-textbox", "comment-ink", "redact-area", "add-link"].includes(tool) || tool.startsWith("form-");
   const clicking = ["comment-note", "comment-stamp"].includes(tool);
   if (!drawing && !clicking) return null;
 
@@ -30,6 +31,32 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
     return [(e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom];
   };
   const add = (args: Record<string, unknown>) => edit(doc, "comment_add", { page, color: style.color, ...authorArgs(), ...args });
+
+  /** A link over `rect`: a web address, or a page of this document. */
+  const addLink = async (rect: [number, number, number, number]) => {
+    const target = await askText({ title: "Link hinzufügen", message: "Webadresse (z. B. https://…) oder Seitenzahl in diesem Dokument:", ok: "Hinzufügen", placeholder: "https://" });
+    if (!target?.trim()) return;
+    const t = target.trim();
+    const page_ = /^\d+$/.test(t) ? Number(t) : null;
+    await edit(doc, "link_add", { page, rect, ...(page_ ? { to_page: page_ } : { url: /^[a-z]+:/i.test(t) ? t : `https://${t}` }) });
+  };
+
+  /** A new form field of `type` over `rect`; list fields ask for their entries first. */
+  const addField = async (type: string, rect: [number, number, number, number]) => {
+    const args: Record<string, unknown> = { page, rect, type };
+    if (type === "combo" || type === "list") {
+      const items = await askText({ title: "Einträge", message: "Einträge der Liste, mit Komma getrennt:", ok: "Hinzufügen", placeholder: "Ja, Nein, Vielleicht" });
+      if (items === null) return;
+      args.options = items.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+    if (type === "radio") {
+      const group = await askText({ title: "Optionsfeld", message: "Name der Gruppe (Optionsfelder einer Gruppe schließen sich gegenseitig aus). Leer lassen für eine neue Gruppe:", ok: "Hinzufügen", placeholder: "Gruppe1" });
+      if (group === null) return;
+      if (group.trim()) args.group = group.trim();
+    }
+    if (type === "button") args.caption = "Schaltfläche";
+    await edit(doc, "form_add_field", args);
+  };
 
   const finishText = (d: Extract<Draft, { kind: "text" }>) => {
     setDraft(null);
@@ -89,6 +116,8 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
         const rect = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)].map((v) => Math.round(v * 100) / 100) as [number, number, number, number];
         setDraft(null);
         if (tool === "redact-area") void edit(doc, "redact_mark", { page, rect, ...authorArgs() });
+        else if (tool === "add-link") void addLink(rect);
+        else if (tool.startsWith("form-")) void addField(tool.slice(5), rect);
         else if (tool === "comment-rect") void add({ type: "rectangle", rect, width: style.width });
         else if (tool === "comment-oval") void add({ type: "oval", rect, width: style.width });
         else if (tool === "comment-line") void add({ type: "line", from: round(d.from), to: round(d.to), width: style.width });
@@ -117,7 +146,7 @@ export function CommentLayer({ doc, page, zoom, tool, style }: { doc: number; pa
               width={Math.abs(draft.to[0] - draft.from[0]) * zoom}
               height={Math.abs(draft.to[1] - draft.from[1]) * zoom}
               fill="none"
-              stroke={tool === "redact-area" ? "#D1242F" : style.color}
+              stroke={tool === "redact-area" ? "#D1242F" : tool === "add-link" || tool.startsWith("form-") ? "#0B5FCC" : style.color}
               strokeWidth={tool === "redact-area" ? 2 : style.width * zoom}
               strokeDasharray={tool === "comment-textbox" ? "4 3" : undefined}
             />
