@@ -76,7 +76,12 @@
     },
     "linux": {
       "deb": {
-        "section": "office"
+        "section": "office",
+        "depends": [
+          "tesseract-ocr",
+          "tesseract-ocr-deu",
+          "tesseract-ocr-eng"
+        ]
       }
     },
     "resources": {
