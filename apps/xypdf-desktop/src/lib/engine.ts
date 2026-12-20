@@ -57,7 +57,37 @@ export function startupFiles(): Promise<string[]> {
   return invoke<string[]>("startup_files");
 }
 
-/** The engine's error text without the tool-call framing. */
+/** The engine's frequent messages in German; others keep their English text. */
+const GERMAN: [RegExp, string | ((...m: string[]) => string)][] = [
+  [/^the document's security settings don't allow (.+?); open it with the owner password to make this change$/i, (_, what) => `Der Ersteller dieses PDFs hat das nicht erlaubt (${what}). Mit dem Rechte-Passwort lässt sich die Einschränkung aufheben.`],
+  [/its security settings don't allow copying pages/i, "Der Ersteller dieses PDFs hat das Kopieren von Seiten nicht erlaubt."],
+  [/^the document is protected by a password$/i, "Das Dokument ist mit einem Passwort geschützt."],
+  [/^the password is incorrect$/i, "Das Passwort ist falsch."],
+  [/^the document can't be read$/i, "Das Dokument kann nicht gelesen werden. Es ist vermutlich beschädigt."],
+  [/^this document can't be edited: (.+)$/i, (_, why) => `Dieses Dokument kann nicht bearbeitet werden: ${why}`],
+  [/^page (\d+) is out of range: the document has (\d+) pages$/i, (_, p, n) => `Seite ${p} gibt es nicht, das Dokument hat ${n} Seiten.`],
+  [/has unsaved changes/i, "Das Dokument hat ungespeicherte Änderungen."],
+  [/^passwords can't be empty/i, "Ein Passwort darf nicht leer sein."],
+  [/the open password and the permissions password must be different/i, "Das Passwort zum Öffnen und das Rechte-Passwort müssen sich unterscheiden."],
+  [/needs Microsoft Office or LibreOffice, which isn't installed/i, "Für Word-, Excel- und PowerPoint-Dateien wird Microsoft Office oder LibreOffice benötigt (LibreOffice gibt es kostenlos auf libreoffice.org)."],
+  [/^(.+): this file type can't be converted/i, (_, n) => `${n}: Dieser Dateityp kann nicht umgewandelt werden. Möglich sind PDF, Bilder, Textdateien und Word, Excel oder PowerPoint.`],
+  [/Microsoft (\w+) couldn't open it; the file may be damaged or password-protected/i, (_, app) => `Microsoft ${app} konnte die Datei nicht öffnen. Sie ist vermutlich beschädigt oder mit einem Passwort geschützt.`],
+  [/(\w+) took longer than (\d+) seconds and was stopped/i, (_, app, s) => `${app} hat länger als ${s} Sekunden gebraucht und wurde abgebrochen.`],
+  [/the paragraph can't be rewritten/i, "Dieser Absatz kann nicht umgeschrieben werden."],
+  [/no text is set in the chosen styles/i, "In den gewählten Formaten ist kein Text gesetzt."],
+  [/^(.+) not found/i, (_, p) => `${p} wurde nicht gefunden.`],
+  [/Access is denied|os error 5\b/i, "Zugriff verweigert. Die Datei ist vielleicht in einem anderen Programm geöffnet oder schreibgeschützt."],
+  [/The process cannot access the file because it is being used by another process|os error 32\b/i, "Die Datei wird gerade von einem anderen Programm verwendet. Schließe sie dort und versuche es erneut."],
+  [/No such file or directory|os error 2\b|os error 3\b/i, "Die Datei oder der Ordner wurde nicht gefunden."],
+  [/There is not enough space on the disk|os error 112\b/i, "Auf dem Datenträger ist nicht genug Platz."],
+];
+
+/** The engine's error text without the tool-call framing, in German where we know the message. */
 export function errorText(error: unknown): string {
-  return String(error).replace(/^Error:\s*/, "");
+  const text = String(error).replace(/^Error:\s*/, "");
+  for (const [re, german] of GERMAN) {
+    const m = re.exec(text);
+    if (m) return typeof german === "string" ? german : german(...(m as unknown as string[]));
+  }
+  return text;
 }

@@ -137,8 +137,8 @@ async function openWithPassword(path: string): Promise<DocInfo> {
     try {
       return await openDocument(path, password);
     } catch (e) {
-      const text = errorText(e);
-      if (!/protected by a password|password is incorrect/i.test(text)) throw e;
+      // The engine's own (English) message, before translation.
+      if (!/protected by a password|password is incorrect/i.test(String(e))) throw e;
       if (password !== undefined) error = "Das Passwort ist falsch. Bitte noch einmal versuchen.";
       const answer = await askText({
         title: "Passwort erforderlich",
