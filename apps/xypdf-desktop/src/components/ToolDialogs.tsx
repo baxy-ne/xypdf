@@ -371,7 +371,7 @@ function OcrDialog({ doc, onClose }: { doc: OpenDoc; onClose: () => void }) {
         {status && !tesseract && (
           <div className="rounded-md bg-brand-soft px-3 py-2 text-sm">
             <p>{t("Die eingebaute Erkennung liest lateinische Buchstaben ohne Umlaute (ä, ö, ü, ß). Für deutsche Texte in voller Qualität installiere das kostenlose Tesseract und wähle dabei das deutsche Sprachpaket aus. xypdf findet es dann automatisch.")}</p>
-            <button type="button" className="mt-1 text-brand hover:underline" onClick={() => void openUrl("https://github.com/UB-Mannheim/tesseract/wiki")}>
+            <button type="button" className="mt-1 text-brand hover:underline" onClick={() => void openUrl("https://github.com/UB-Mannheim/tesseract/releases/latest")}>
               {t("Tesseract herunterladen")}
             </button>
           </div>
